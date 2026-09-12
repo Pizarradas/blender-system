@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/blender-agent-kb/schemas/execution-request.schema.json",
+  "title": "BKB execution request",
+  "type": "object",
+  "required": ["protocol_version", "request_id", "operation", "recipe_id", "parameters", "execution"],
+  "properties": {
+    "protocol_version": { "const": "1.0" },
+    "request_id": { "type": "string", "minLength": 1 },
+    "operation": { "enum": ["probe", "execute"] },
+    "recipe_id": { "type": "string", "pattern": "^RCP-(CORE|MOD|GEO|SHD|ANM)-[0-9]{3}$" },
+    "parameters": { "type": "object" },
+    "execution": {
+      "type": "object",
+      "required": ["dry_run", "blend_path"],
+      "properties": {
+        "dry_run": { "type": "boolean" },
+        "blend_path": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

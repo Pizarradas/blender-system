@@ -8,7 +8,7 @@ authority: normative
 version_min: "4.5"
 version_max: ""
 verified_on: "2026-09-12"
-verified_against: []
+verified_against: ["4.5.1", "5.2.0"]
 inputs: [scene_activa]
 outputs: [census_dict]
 idempotent: true
@@ -26,6 +26,8 @@ sources:
 ---
 
 # Censo PROBE de sesión
+
+Probado en: Blender 4.5.1 LTS y 5.2.0 LTS (2026-09-12), mediante `bkb_runtime` en modo headless.
 
 ## Objetivo
 Producir un diccionario serializable con versión, perfil de contexto, inventario de data-blocks,

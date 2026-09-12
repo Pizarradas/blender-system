@@ -34,6 +34,7 @@ Compara contra `data/version-matrix.yaml` y clasifica el perfil:
 |---|---|---|
 | `supported` | Versión con reglas verificadas en el repo | Operación normal. |
 | `lts-legacy` | LTS anterior aún soportada por Blender | Solo reglas con `version_min` compatible; avisa de features no disponibles. |
+| `eol-compatible` | Versión no LTS ya EOL pero dentro del rango técnico | Solo lectura o ejecución con aviso explícito; no se promete soporte. |
 | `bleeding` | Versión más nueva que el repo | Opera con cautela: introspecciona antes de usar cualquier API no verificada y márcalo en el REPORT. |
 | `unsupported` | Anterior al mínimo del repo, o alpha/beta | No ejecutes recetas. Informa al usuario y pide confirmación explícita. |
 

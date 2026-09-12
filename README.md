@@ -63,6 +63,21 @@ manifiesto y los `AGENTS.md` de pack como routing: el agente carga solo el domin
 [`INDEX.md`](INDEX.md) lista todas las reglas y recetas con su ID, nivel, autoridad y rango de
 versión. Se genera con `python tools/build_index.py`.
 
+### Runtime agnóstico de proveedor
+
+El núcleo ejecutable no conoce Claude, Codex ni ningún otro proveedor. Expone el mismo contrato por
+CLI y JSON Lines sobre `stdio`; MCP y otros protocolos se implementan como adaptadores finos.
+
+```bash
+python tools/bkb.py capabilities
+python tools/bkb.py recipes
+python tools/bkb.py probe --blender "/ruta/a/blender"
+python tools/bkb_server.py
+```
+
+La especificación y los envelopes JSON están en [`docs/PROTOCOL.md`](docs/PROTOCOL.md) y
+[`schemas/`](schemas/). La primera receta ejecutable es `RCP-CORE-001`, un PROBE de solo lectura.
+
 ## Versiones objetivo
 
 - **Blender 5.2 LTS** (julio de 2026) como objetivo principal.
@@ -88,14 +103,16 @@ Honestidad por delante, porque es lo que hace usable una base de conocimiento:
   o el enum contra el RNA vivo antes de usarlo. Eso convierte una duda documental en una comprobación
   en caliente.
 
-Siguiente paso natural del repositorio: ejecutar las 36 recetas en `blender --background` sobre 4.5 y
-5.2 y anotar `Probado en:` en las que pasen.
+El runtime ya ejecuta `RCP-CORE-001` en `blender --background` sobre 4.5 y 5.2. El siguiente paso es
+trasladar progresivamente las otras 35 recetas al registro ejecutable y anotar `Probado en:` en las
+que pasen.
 
 ## Validación
 
 ```bash
 python tools/validate.py --strict   # front-matter, IDs, referencias, enlaces, frescura
 python tools/build_index.py         # regenera INDEX.md
+python -m unittest discover -s tests -v
 ```
 
 Sin dependencias obligatorias. Con `pyyaml` y `jsonschema` instalados, la validación es más estricta.

@@ -54,8 +54,9 @@
    (`BKB-GEO-L3-009`).
 6. **Semilla explícita y versión registrada**: `Seed` es un socket, y los valores de `Random Value`
    cambiaron en 5.0 (`BKB-GEO-L3-011`).
-7. **Datos API antes que `bpy.ops`** (`INV-02`); el agente no ejecuta Blender: entrega scripts y
-   comprobaciones, no afirma haberlos ejecutado.
+7. **Datos API antes que `bpy.ops`** (`INV-02`). En modo `advisory`, el agente entrega scripts y
+   comprobaciones sin afirmar que los ejecutó. En modo `connected`, ejecuta mediante un transporte
+   registrado y solo afirma resultados presentes en un `BKB_REPORT` válido.
 
 ## Recetas disponibles
 | ID | Produce | Coste |

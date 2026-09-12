@@ -15,6 +15,7 @@ meta:
 profiles:
   supported:    "reglas verificadas; operación normal"
   lts-legacy:   "LTS aún soportada por Blender; filtra reglas por version_min"
+  eol-compatible: "versión EOL dentro del rango técnico; solo lectura o ejecución con aviso explícito"
   bleeding:     "más nueva que el repo; introspecciona antes de usar API no verificada"
   unsupported:  "no ejecutar recetas; pedir confirmación explícita al usuario"
 
@@ -33,13 +34,13 @@ versions:
     lts: false
     status: eol
     eol_date: "2026-07-14"
-    profile: lts-legacy
+    profile: eol-compatible
 
   - version: "5.0"
     released: "2025-11-18"
     lts: false
     status: eol
-    profile: lts-legacy
+    profile: eol-compatible
     notes: "Introduce cambios rompientes de Python API. Ver breaking_changes."
 
   - version: "4.5"

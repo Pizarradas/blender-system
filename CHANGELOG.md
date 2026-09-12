@@ -4,6 +4,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 El versionado del repositorio es independiente del de Blender: `MAJOR` cambia al modificar un
 invariante o la taxonomía, `MINOR` al añadir packs o reglas, `PATCH` al corregir contenido.
 
+## [0.2.0] — 2026-09-12
+
+### Añadido
+
+- Runtime Python agnóstico de proveedor con contratos estrictos, registro de recetas y ejecución
+  aislada en Blender headless.
+- Transporte JSON Lines por `stdio` y CLI para capacidades, inventario y PROBE.
+- Schemas de solicitud e informe de ejecución.
+- Implementación ejecutable de `RCP-CORE-001` y pruebas unitarias/de integración.
+
+### Corregido
+
+- Distinción entre agentes `advisory` y `connected` en el pack GEO.
+- Perfil `eol-compatible` para Blender 5.0 y 5.1, que no son versiones LTS soportadas.
+
 ## [0.1.0] — 2026-09-12
 
 ### Añadido
@@ -31,6 +46,6 @@ invariante o la taxonomía, `MINOR` al añadir packs o reglas, `PATCH` al correg
 
 ## Pendiente
 
-- Verificación en caliente de las recetas contra una instalación real de Blender 5.2 y 4.5.
+- Migración de las 35 recetas documentales restantes al registro ejecutable.
 - Batería de escenas mínimas de prueba por pack.
 - Integración continua que ejecute las recetas en `blender --background`.
