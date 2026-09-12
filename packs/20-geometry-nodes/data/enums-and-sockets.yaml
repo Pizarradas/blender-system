@@ -1,0 +1,280 @@
+# data/enums-and-sockets.yaml
+# Valores literales de los enums que aparecen en las propiedades de nodos de
+# Geometry Nodes, en el interface API del node group y en el modifier NODES.
+#
+# Todos los listados se han leido de las paginas de enum de la API oficial
+# (version "current" = 5.2) y se han comparado con 4.5 donde se indica.
+# verified_on: 2026-09-12
+#
+# Uso previsto: NUNCA escribas un valor de enum de memoria. Si no esta aqui,
+# introspecciona en tiempo de ejecucion:
+#   [i.identifier for i in node.bl_rna.properties["domain"].enum_items]
+
+meta:
+  pack: GEO
+  verified_on: "2026-09-12"
+  docs_current_version: "5.2"
+  sources:
+    attribute_type_items: https://docs.blender.org/api/current/bpy_types_enum_items/attribute_type_items.html
+    attribute_domain_items: https://docs.blender.org/api/current/bpy_types_enum_items/attribute_domain_items.html
+    attribute_domain_without_corner_items: https://docs.blender.org/api/current/bpy_types_enum_items/attribute_domain_without_corner_items.html
+    node_socket_data_type_items: https://docs.blender.org/api/current/bpy_types_enum_items/node_socket_data_type_items.html
+    geometry_component_type_items: https://docs.blender.org/api/current/bpy_types_enum_items/geometry_component_type_items.html
+    object_modifier_type_items: https://docs.blender.org/api/current/bpy_types_enum_items/object_modifier_type_items.html
+    node_tree_types: https://docs.blender.org/api/current/bpy.types.BlendDataNodeTrees.html
+    interface: https://docs.blender.org/api/current/bpy.types.NodeTreeInterface.html
+    interface_socket: https://docs.blender.org/api/current/bpy.types.NodeTreeInterfaceSocket.html
+    modifier: https://docs.blender.org/api/current/bpy.types.NodesModifier.html
+
+# Tipo de arbol para bpy.data.node_groups.new(name, type=...)
+node_tree_types:
+  - GeometryNodeTree
+  - CompositorNodeTree
+  - ShaderNodeTree
+  - TextureNodeTree
+
+# Tipo de modifier para object.modifiers.new(name, type=...)
+modifier_type_for_geometry_nodes: NODES
+
+# data_type de nodos de atributo (Store Named Attribute, Named Attribute,
+# Sample Index, Raycast, Capture Attribute...). Es el mismo enum que usa
+# bpy.types.Mesh.attributes.new(..., type=...).
+attribute_type_items:
+  - FLOAT
+  - INT
+  - BOOLEAN
+  - FLOAT_VECTOR
+  - FLOAT_COLOR
+  - QUATERNION
+  - FLOAT4X4
+  - STRING
+  - INT8
+  - INT16_2D
+  - INT32_2D
+  - FLOAT2
+  - FLOAT4
+  - BYTE_COLOR
+attribute_type_notes:
+  - "STRING existe en el enum pero los atributos de cadena NO estan soportados en Geometry Nodes."
+  - "No todos los nodos aceptan todo el enum: el subconjunto valido depende del nodo."
+  - "Nombres frecuentes pero INEXISTENTES: VECTOR (es FLOAT_VECTOR), COLOR (es FLOAT_COLOR), BOOL (es BOOLEAN)."
+
+# domain de nodos de atributo y de dominio
+attribute_domain_items:
+  - POINT
+  - EDGE
+  - FACE
+  - CORNER
+  - CURVE
+  - INSTANCE
+  - LAYER
+attribute_domain_without_corner_items:   # Separate Geometry, Delete Geometry, etc.
+  - POINT
+  - EDGE
+  - FACE
+  - CURVE
+  - INSTANCE
+  - LAYER
+attribute_domain_notes:
+  - "CURVE es el dominio de spline; LAYER es el dominio de capas de Grease Pencil."
+  - "El identificador es CORNER, no FACE_CORNER, aunque la UI muestre \"Face Corner\"."
+
+# data_type / input_type de nodos genericos (Switch, Index Switch, Menu Switch,
+# Compare en algunos modos, etc.). Es el enum de tipos de socket de nodo.
+node_socket_data_type_items:
+  - FLOAT
+  - INT
+  - BOOLEAN
+  - VECTOR
+  - RGBA
+  - ROTATION
+  - MATRIX
+  - STRING
+  - MENU
+  - SHADER
+  - OBJECT
+  - IMAGE
+  - GEOMETRY
+  - COLLECTION
+  - TEXTURE
+  - MATERIAL
+  - BUNDLE
+  - CLOSURE
+  - FONT
+  - SCENE
+  - TEXT
+  - MASK
+  - SOUND
+  - INT_VECTOR
+node_socket_data_type_notes:
+  - "Aqui el color es RGBA (no FLOAT_COLOR) y el vector es VECTOR (no FLOAT_VECTOR): son enums DISTINTOS del de atributos."
+  - "BUNDLE y CLOSURE solo tienen sentido en 5.x."
+
+# component de Domain Size / Separate Components / Get Geometry Component
+geometry_component_type_items:
+  - MESH
+  - POINTCLOUD
+  - CURVE
+  - INSTANCES
+  - GREASEPENCIL
+  - VOLUME
+
+# ---------------------------------------------------------------------------
+# Interface API del node group (sustituye a tree.inputs / tree.outputs desde 4.0)
+# ---------------------------------------------------------------------------
+interface_api:
+  since: "4.0"
+  removed: ["NodeTree.inputs", "NodeTree.outputs"]
+  new_socket_signature: |
+    node_group.interface.new_socket(name, description="", in_out='INPUT',
+                                    socket_type='DEFAULT', parent=None)
+      -> NodeTreeInterfaceSocket
+  new_panel_signature: |
+    node_group.interface.new_panel(name, description="", default_closed=False)
+      -> NodeTreeInterfacePanel
+  other_members:
+    - items_tree
+    - active
+    - active_index
+    - "remove(item, move_content_to_parent=True)"
+    - clear
+    - "move(item, to_position)"
+    - "move_to_parent(item, parent, to_position)"
+    - "copy(item)"
+  in_out_values: [INPUT, OUTPUT]
+  socket_type_rule: >
+    socket_type acepta SOLO nombres de tipo base de socket (bl_idname de la clase de
+    socket), no subtipos. Correcto: "NodeSocketFloat". Incorrecto: "NodeSocketFloatFactor"
+    (los subtipos se fijan despues con socket.subtype).
+  socket_type_values_verified:
+    - NodeSocketGeometry
+    - NodeSocketFloat
+    - NodeSocketInt
+    - NodeSocketBool
+    - NodeSocketVector
+    - NodeSocketRotation
+    - NodeSocketMatrix
+    - NodeSocketColor
+    - NodeSocketString
+    - NodeSocketMenu
+    - NodeSocketObject
+    - NodeSocketCollection
+    - NodeSocketMaterial
+    - NodeSocketImage
+    - NodeSocketTexture
+  socket_type_values_note: >
+    Lista tomada de las subclases de bpy.types.NodeSocket en 5.2. Si necesitas otro tipo,
+    comprueba primero que la clase existe con hasattr(bpy.types, name).
+
+interface_socket_properties:
+  common:
+    - identifier            # readonly: es lo que usa el modifier como clave
+    - name
+    - description
+    - bl_socket_idname
+    - in_out
+    - hide_value
+    - hide_in_modifier
+    - default_input
+    - default_attribute_name
+    - attribute_domain
+    - is_inspect_output
+    - is_panel_toggle
+    - layer_selection_field
+    - structure_type
+    - force_non_field       # deprecated
+  numeric_subtypes_extra:   # NodeTreeInterfaceSocketFloat, ...Int, ...Vector
+    - default_value
+    - min_value
+    - max_value
+    - subtype
+  default_input_values:
+    - VALUE
+    - INDEX
+    - ID_OR_INDEX
+    - NORMAL
+    - POSITION
+    - INSTANCE_TRANSFORM
+    - HANDLE_LEFT
+    - HANDLE_RIGHT
+    - SCENE_FRAME
+    - UNIFORM_IMAGE_COORDINATES
+    - SELF_OBJECT
+  default_input_note: >
+    Un default_input distinto de VALUE requiere hide_value = True.
+  structure_type_default: AUTO
+
+# ---------------------------------------------------------------------------
+# Modifier NODES: como se escriben los valores de los inputs expuestos
+# ---------------------------------------------------------------------------
+modifier_input_write:
+  up_to_5_1:
+    pattern: |
+      mod["Socket_2"] = 5.0
+      mod["Socket_2_use_attribute"] = True
+      mod["Socket_2_attribute_name"] = "my_attr"
+    note: Clave = identifier del socket de interface, no su nombre visible.
+  from_5_2:
+    pattern: |
+      mod.properties.inputs["Socket_2"].value = 5.0
+      mod.properties.inputs["Socket_2"].type = "ATTRIBUTE"
+      mod.properties.inputs["Socket_2"].attribute_name = "my_attr"
+      mod.properties.outputs["Socket_3"].attribute_name = "out_attr"
+    source: https://developer.blender.org/docs/release_notes/5.2/python_api/
+    note: >
+      Las notas de 5.2 documentan .properties.inputs.<identifier> con acceso por
+      atributo; el acceso por clave ["Socket_2"] se usa aqui por robustez frente a
+      identificadores no validos como nombre Python. NodesModifierProperties se genera
+      en runtime, asi que sus miembros no aparecen documentados.
+  compat_strategy: >
+      Ramifica por bpy.app.version >= (5, 2, 0) y usa hasattr(mod, "properties").
+      Si el estilo antiguo mod["identifier"] sigue funcionando en 5.2 es algo NO
+      verificado en esta revision: tratalo como experimental y no dependas de ello.
+  modifier_helpers:
+    - "mod.is_input_visible(identifier) -> bool"
+    - "mod.is_input_used(identifier) -> bool"
+    - "mod.node_warnings -> coleccion de NodesModifierWarning{message, type}"
+    - "mod.bakes -> coleccion de NodesModifierBake"
+    - "mod.bake_target -> PACKED | DISK"
+    - "mod.bake_directory"
+    - "mod.show_group_selector"
+
+nodes_modifier_bake:
+  properties:
+    - bake_id
+    - "bake_mode: ANIMATION | STILL"
+    - "bake_target: INHERIT | PACKED | DISK"
+    - directory
+    - frame_start
+    - frame_end
+    - node
+    - use_custom_path
+    - use_custom_simulation_frame_range
+  source: https://docs.blender.org/api/current/bpy.types.NodesModifierBake.html
+
+# ---------------------------------------------------------------------------
+# Cambios de API relevantes por version (solo lo verificado)
+# ---------------------------------------------------------------------------
+version_changes:
+  "4.0":
+    changes:
+      - "NodeTree.inputs / NodeTree.outputs eliminados; se usa NodeTree.interface."
+      - "socket_type en new_socket admite solo tipos base, no subtipos."
+    source: https://developer.blender.org/docs/release_notes/4.0/python_api/
+  "5.0":
+    changes:
+      - "El nodo Random Value produce valores distintos con la misma semilla que en 4.x."
+      - "Se añaden bundles y closures a Geometry Nodes."
+    source: https://developer.blender.org/docs/release_notes/5.0/geometry_nodes/
+  "5.2":
+    changes:
+      - "Nuevo acceso a inputs/outputs del modifier vía modifier.properties."
+      - "Cambian los identificadores de socket de los nodos Compare y Random Value."
+    source: https://developer.blender.org/docs/release_notes/5.2/python_api/
+  "5.x_renames":
+    changes:
+      - "Las clases GeometryNodeClosureInput/ClosureOutput/EvaluateClosure/CombineBundle/SeparateBundle
+         ya no existen en 5.2: ahora son NodeClosureInput/NodeClosureOutput/NodeEvaluateClosure/
+         NodeCombineBundle/NodeSeparateBundle (ver data/nodes-catalog.yaml)."
+    source: https://docs.blender.org/api/current/bpy.types.html
+    verified_by: "comparación del índice de clases 4.5 vs 5.2"

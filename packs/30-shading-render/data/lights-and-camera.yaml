@@ -1,0 +1,105 @@
+# Luces, world y cámara: propiedades, unidades y enums. Consultable por código.
+meta:
+  pack: SHD
+  verified_on: "2026-09-12"
+  sources:
+    - https://docs.blender.org/api/current/bpy.types.Light.html
+    - https://docs.blender.org/api/current/bpy.types.PointLight.html
+    - https://docs.blender.org/api/current/bpy.types.SunLight.html
+    - https://docs.blender.org/api/current/bpy.types.AreaLight.html
+    - https://docs.blender.org/api/current/bpy.types.SpotLight.html
+    - https://docs.blender.org/api/current/bpy.types.Camera.html
+    - https://docs.blender.org/api/current/bpy.types.CameraDOFSettings.html
+    - https://docs.blender.org/manual/en/latest/render/lights/light_object.html
+    - https://docs.blender.org/api/current/bpy.types.ObjectLightLinking.html
+
+lights:
+  datablock: bpy.data.lights
+  creation: 'light = bpy.data.lights.new(name="BKB_Key", type="AREA"); obj = bpy.data.objects.new("BKB_Key", light)'
+  type: {property: light.type, items: ["POINT", "SUN", "SPOT", "AREA"],
+    note: "Cambiar `type` recategoriza el data-block: las propiedades específicas del tipo anterior dejan de existir."}
+  common_properties:
+    color: "RGB en escena lineal"
+    exposure: {note: "Multiplicador 2^exposure aplicado sobre la potencia."}
+    normalize: {default: true,
+      note: "Con normalize activo (por defecto) `energy` es la potencia TOTAL emitida: agrandar la luz suaviza las sombras sin cambiar la energía total. Con normalize desactivado el valor se interpreta como intensidad por unidad de área/ángulo, así que agrandar la luz también la vuelve más brillante."}
+    temperature: {companion: use_temperature, note: "Kelvin; temperature_color es readonly y refleja el resultado."}
+    use_shadow: {}
+    shadow_soft_size: {note: "Radio para POINT y SPOT: 0 da sombras duras y especulares puntuales."}
+    shadow_filter_radius: {}
+    use_shadow_jitter: {}
+    use_soft_falloff: {}
+    cutoff_distance: {companion: use_custom_distance}
+    diffuse_factor / specular_factor / transmission_factor / volume_factor: "Pesos por componente"
+  energy_units:
+    # `energy` NO está en la clase base Light: vive en cada subclase.
+    PointLight: {property: energy, unit: "W (potencia radiante)"}
+    SpotLight: {property: energy, unit: "W (potencia radiante)"}
+    AreaLight: {property: energy, unit: "W (potencia radiante)"}
+    SunLight: {property: energy, unit: "W/m² (irradiancia)"}
+    trap: "Copiar el valor numérico de un Point a un Sun produce una escena quemada o negra: las unidades no son la misma magnitud."
+  per_type:
+    SunLight: {angle: "radianes; diámetro angular aparente — 0 da sombras perfectamente duras (~0.526° imita el sol real)"}
+    AreaLight:
+      shape: {items: ["SQUARE", "RECTANGLE", "DISK", "ELLIPSE"]}
+      size: "lado / diámetro en metros"
+      size_y: "solo con RECTANGLE o ELLIPSE"
+      spread: "radianes; 180° por defecto, valores bajos ~ softbox con panal"
+    SpotLight: {spot_size: "ángulo total del cono en radianes", spot_blend: "0..1 suavizado del borde"}
+  light_linking:
+    since: "4.2"
+    receiver: object.light_linking.receiver_collection
+    blocker: object.light_linking.blocker_collection
+    operators:
+      - bpy.ops.object.light_linking_receiver_collection_new
+      - bpy.ops.object.light_linking_blocker_collection_new
+      - "bpy.ops.object.light_linking_receivers_link(link_state='INCLUDE'|'EXCLUDE')"
+      - "bpy.ops.object.light_linking_blockers_link(link_state='INCLUDE'|'EXCLUDE')"
+      - bpy.ops.object.light_linking_unlink_from_collection
+    note: "Las colecciones de linking son data-blocks reales: si se quedan sin usuarios cuentan como huérfanas (INV-11)."
+
+world:
+  datablock: bpy.data.worlds
+  node_tree: "world.node_tree (ShaderNodeTree). En 4.5 requiere world.use_nodes = True; en 5.x use_nodes está deprecado y el árbol existe siempre."
+  hdri_chain: "ShaderNodeTexCoord/ShaderNodeTexEnvironment -> [ShaderNodeMapping] -> ShaderNodeBackground -> ShaderNodeOutputWorld"
+  hdri_rules:
+    - "El HDRI es dato de color: colorspace_settings.name debe quedar en el espacio lineal/HDR correcto, NO en 'Non-Color'."
+    - "Para rotar el HDRI: ShaderNodeTexCoord.Generated -> ShaderNodeMapping (vector_type='POINT') -> Vector del Environment."
+    - "Background.Strength escala la iluminación y el fondo visible a la vez; para separarlos se usa Light Path (Cycles) o film_transparent + compositing."
+  visibility: "scene.render.film_transparent = True elimina el fondo visible sin apagar la iluminación."
+
+camera:
+  datablock: bpy.data.cameras
+  type: {property: camera.type, items: ["PERSP", "ORTHO", "PANO"]}
+  lens_unit: {items: ["MILLIMETERS", "FOV"],
+    note: "`lens` (mm) y `angle` (radianes) son la misma magnitud expresada de dos formas y están acopladas: escribir una recalcula la otra. `lens_unit` solo decide qué se muestra/edita en la UI."}
+  lens: {default: 50.0, unit: mm}
+  angle: {unit: radianes, related: [angle_x, angle_y]}
+  sensor_fit: {items: ["AUTO", "HORIZONTAL", "VERTICAL"],
+    note: "Con AUTO el FOV se aplica al lado mayor de la resolución: cambiar de horizontal a vertical reencuadra el plano sin tocar la cámara. Fija HORIZONTAL para encuadres estables."}
+  sensor_width: {default: 36.0}
+  sensor_height: {default: 24.0, note: "Solo se usa con sensor_fit='VERTICAL' (o AUTO en vertical)."}
+  ortho_scale: {note: "Solo con type='ORTHO'; `lens` no tiene efecto."}
+  shift_x: {note: "Desplazamiento de lente en unidades de sensor: reencuadra sin introducir convergencia (arquitectura)."}
+  shift_y: {}
+  clip_start: {default: 0.1}
+  clip_end: {default: 100.0, note: "Causa habitual de geometría lejana desaparecida y de bandas en el pass Depth."}
+  panorama_type: {items_partial: ["EQUIRECTANGULAR", "FISHEYE_EQUIDISTANT", "FISHEYE_EQUISOLID",
+                                 "MIRRORBALL", "FISHEYE_LENS_POLYNOMIAL", "CENTRAL_CYLINDRICAL"],
+    note: "Solo con type='PANO'. EEVEE solo soporta PERSP y ORTHO."}
+  guides: [show_composition_thirds, show_composition_center, show_composition_center_diagonal,
+           show_composition_golden, show_composition_golden_tria_a, show_composition_golden_tria_b,
+           show_composition_harmony_tri_a, show_composition_harmony_tri_b]
+  safe_areas: {property: camera.show_safe_areas, data: "scene.safe_areas.title / .action / .title_center / .action_center",
+    note: "Son guías de viewport: no recortan el render."}
+  passepartout: [show_passepartout, passepartout_alpha]
+  dof:
+    root: camera.dof                      # bpy.types.CameraDOFSettings
+    use_dof: {default: false}
+    focus_object: {note: "Si está asignado, focus_distance se ignora. focus_subtarget permite apuntar a un hueso."}
+    focus_distance: {unit: m}
+    aperture_fstop: {default: 2.8, note: "Valor MENOR = más desenfoque."}
+    aperture_blades: {note: "0 = bokeh circular; >=3 poligonal."}
+    aperture_rotation: {}
+    aperture_ratio: {note: "Bokeh anamórfico."}
+  scene_binding: "scene.camera = obj — sin esto, bpy.ops.render.render falla o usa otra cámara. Las marcas de cámara por frame también pueden reasignarla."

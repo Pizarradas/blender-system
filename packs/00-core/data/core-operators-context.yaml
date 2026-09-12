@@ -1,0 +1,167 @@
+# Operadores frecuentes en tareas CORE: contexto y modo requeridos, y alternativa por API de datos.
+# INV-02: la API de datos va antes que bpy.ops. Este fichero existe para evitar el operador,
+# y cuando no hay alternativa, para construir el temp_override correcto.
+meta:
+  pack: CORE
+  verified_on: "2026-09-12"
+  version_min: "4.5"
+  version_target: "5.2"
+  authority: normative
+  sources:
+    - https://docs.blender.org/api/current/bpy.ops.html
+    - https://docs.blender.org/api/current/info_gotchas_operators.html
+    - https://docs.blender.org/api/current/bpy.ops.object.html
+    - https://docs.blender.org/api/current/bpy.ops.wm.html
+    - https://docs.blender.org/api/current/bpy.ops.outliner.html
+    - https://docs.blender.org/api/current/bpy.types.Context.html
+    - https://docs.blender.org/api/current/bpy.types.BlendData.html
+
+notes:
+  failure_signature: "RuntimeError: Operator bpy.ops.<mod>.<op>.poll() failed, context is incorrect"
+  override_rule: >-
+    Los overrides son argumentos con nombre que coinciden con miembros de bpy.context; la
+    documentación recomienda partir de context.copy(). temp_override restaura los miembros al salir
+    y admite anidamiento.
+  execution_context: >-
+    Primer argumento posicional opcional: EXEC_DEFAULT (por defecto, solo execute()),
+    EXEC_REGION_WIN, EXEC_AREA, EXEC_SCREEN, INVOKE_DEFAULT, INVOKE_REGION_WIN, INVOKE_AREA,
+    INVOKE_SCREEN y variantes REGION_CHANNELS / REGION_PREVIEW.
+  return_is_not_proof: >-
+    Un operador que emite informes de error lanza RuntimeError aunque devuelva {'FINISHED'}:
+    verifica siempre leyendo la escena (INV-05).
+
+operators:
+  - op: bpy.ops.object.transform_apply
+    signature: "(*, location=True, rotation=True, scale=True, properties=True, corrective_flip_normals=True, isolate_users=False)"
+    mode: OBJECT
+    context_needed: [object, active_object, selected_objects, selected_editable_objects, view_layer]
+    data_api_alternative: "Mesh.transform(matrix) + Object.matrix_basis; ver RCP-CORE-003"
+    prefer: data_api
+    notes: >-
+      Con data multiusuario hay que pasar isolate_users=True o aislar antes; aplica también a los
+      descendientes, así que hay que recomponer matrix_parent_inverse de los hijos.
+    rules: [BKB-CORE-L3-017, RCP-CORE-003]
+
+  - op: bpy.ops.object.parent_set
+    signature: "(*, type='OBJECT', xmirror=False, keep_transform=False)"
+    mode: OBJECT
+    context_needed: [object, active_object, selected_objects, view_layer]
+    data_api_alternative: "child.parent = parent; child.matrix_parent_inverse = parent.matrix_world.inverted_safe()"
+    prefer: data_api
+    notes: "type admite OBJECT|ARMATURE*|BONE|BONE_RELATIVE|CURVE|FOLLOW|PATH_CONST|LATTICE|VERTEX|VERTEX_TRI."
+    rules: [BKB-CORE-L2-008]
+
+  - op: bpy.ops.object.mode_set
+    signature: "(*, mode='OBJECT', toggle=False)"
+    mode: any
+    context_needed: [active_object, view_layer]
+    data_api_alternative: "ninguna: el cambio de modo solo existe como operador"
+    prefer: operator
+    notes: "Requiere objeto activo válido; restaura el modo original al cerrar la tarea (INV-12)."
+    rules: [BKB-CORE-L2-005]
+
+  - op: bpy.ops.object.select_all
+    signature: "(*, action='TOGGLE')  # TOGGLE|SELECT|DESELECT|INVERT"
+    mode: OBJECT
+    context_needed: [view_layer, selected_objects]
+    data_api_alternative: "obj.select_set(state, view_layer=...) y view_layer.objects.active = obj"
+    prefer: data_api
+    notes: "select_set/select_get aceptan view_layer explícito; en headless no hay selección previa."
+    rules: [BKB-CORE-L1-001]
+
+  - op: bpy.ops.object.delete
+    signature: "(*, use_global=False, confirm=True)"
+    mode: OBJECT
+    context_needed: [selected_objects, view_layer]
+    data_api_alternative: "bpy.data.objects.remove(obj, do_unlink=True) y borrado explícito de la data huérfana"
+    prefer: data_api
+    destructive: true
+    rules: [BKB-CORE-L1-004]
+
+  - op: bpy.ops.object.duplicate
+    signature: "(*, linked=False, mode='TRANSLATION')"
+    mode: OBJECT
+    context_needed: [selected_objects, active_object, view_layer]
+    data_api_alternative: "obj.copy() (data compartida) u obj.copy() + obj.data = obj.data.copy() (copia profunda), más link a colección"
+    prefer: data_api
+    notes: "obj.copy() NO enlaza la copia a ninguna colección."
+    rules: [BKB-CORE-L1-003, BKB-CORE-L3-017]
+
+  - op: bpy.ops.object.join
+    signature: "()"
+    mode: OBJECT
+    context_needed: [active_object, selected_editable_objects, view_layer]
+    data_api_alternative: "ninguna directa; con bmesh se puede replicar (pack MOD)"
+    prefer: operator
+    destructive: true
+    notes: "El activo es el destino; el resto de seleccionados se consumen."
+    rules: [BKB-CORE-L2-005]
+
+  - op: bpy.ops.outliner.orphans_purge
+    signature: "(*, do_local_ids=True, do_linked_ids=True, do_recursive=True)"
+    mode: any
+    context_needed: [area_type_OUTLINER]
+    data_api_alternative: "bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=False)"
+    prefer: data_api
+    destructive: true
+    notes: >-
+      El operador exige un área de tipo OUTLINER, inexistente en headless; la variante de BlendData no
+      depende de contexto y devuelve el número de IDs borrados. Ojo: el valor por defecto de
+      do_recursive difiere entre operador (True) y API de datos (False).
+    rules: [BKB-CORE-L1-004]
+
+  - op: bpy.ops.outliner.id_remap
+    signature: "(*, id_type='OBJECT', old_id=0, new_id=0)"
+    mode: any
+    context_needed: [area_type_OUTLINER]
+    data_api_alternative: "old_id.user_remap(new_id)"
+    prefer: data_api
+    destructive: true
+    rules: [BKB-CORE-L1-004]
+
+  - op: bpy.ops.wm.link
+    signature: "(filepath='', directory='', filename='', link=True, do_reuse_local_id=False, autoselect=True, active_collection=True, instance_collections=True, instance_object_data=True, ...)"
+    mode: OBJECT
+    context_needed: [window, screen, area_FILE_BROWSER_o_valores_explicitos]
+    data_api_alternative: "with bpy.data.libraries.load(path, link=True) as (src, dst): ..."
+    prefer: data_api
+    rules: [BKB-CORE-L4-015, RCP-CORE-007]
+
+  - op: bpy.ops.wm.append
+    signature: "(filepath='', directory='', filename='', link=False, set_fake=False, use_recursive=True, do_reuse_local_id=False, ...)"
+    mode: OBJECT
+    context_needed: [window, screen, area_FILE_BROWSER_o_valores_explicitos]
+    data_api_alternative: "with bpy.data.libraries.load(path, link=False) as (src, dst): ..."
+    prefer: data_api
+    notes: "Con link=False se pierde la referencia al fichero original."
+    rules: [BKB-CORE-L4-015]
+
+  - op: bpy.ops.wm.save_as_mainfile
+    signature: "(filepath='', compress=False, relative_remap=True, copy=False, ...)"
+    mode: any
+    context_needed: []
+    data_api_alternative: "bpy.data.libraries.write(filepath, datablocks, ...) para subconjuntos"
+    prefer: operator
+    destructive: true
+    notes: "copy=True escribe el fichero sin cambiar el fichero actual: base del snapshot de RCP-CORE-005."
+    rules: [RCP-CORE-005]
+
+  - op: bpy.ops.wm.open_mainfile
+    signature: "(filepath='', load_ui=True, use_scripts=True, ...)"
+    mode: any
+    context_needed: []
+    data_api_alternative: "ninguna"
+    prefer: operator
+    destructive: true
+    notes: "Invalida TODAS las referencias Python previas; vía de reversión desde snapshot."
+    rules: [BKB-CORE-L3-011, RCP-CORE-005]
+
+  - op: bpy.ops.wm.read_factory_settings
+    signature: "(*, use_empty=False)"
+    mode: any
+    context_needed: []
+    data_api_alternative: "ninguna"
+    prefer: operator
+    destructive: true
+    notes: "Con bpy como módulo de Python, use_empty=True es la forma de deshacerse de la escena inicial."
+    rules: [BKB-CORE-L4-013]

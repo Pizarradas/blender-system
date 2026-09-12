@@ -1,0 +1,315 @@
+# Catálogo de nodos de shading y compositing consultable por código.
+# Los `bl_idname` proceden de la lista de subclases de bpy.types.ShaderNode y
+# bpy.types.CompositorNode de la API 5.2.
+# confidence: verified  = identificador leído literalmente de la documentación oficial
+#             partial   = nombre derivado del manual (panel + socket) sin página de API que lo liste
+# REGLA DE USO: `confidence: partial` no se escribe a ciegas. Se resuelve por
+# introspección (`node.inputs.keys()`) antes de conectar. Ver BKB-SHD-L1-003.
+meta:
+  pack: SHD
+  verified_on: "2026-09-12"
+  verified_against_docs: "docs.blender.org/api/current (Blender 5.2 LTS)"
+  sources:
+    - https://docs.blender.org/api/current/bpy.types.ShaderNode.html
+    - https://docs.blender.org/api/current/bpy.types.CompositorNode.html
+    - https://docs.blender.org/manual/en/latest/render/shader_nodes/shader/principled.html
+    - https://developer.blender.org/docs/release_notes/4.0/python_api/
+    - https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+node_tree_types:
+  material: ShaderNodeTree          # bpy.data.materials[x].node_tree
+  world: ShaderNodeTree             # bpy.data.worlds[x].node_tree
+  light: ShaderNodeTree             # bpy.data.lights[x].node_tree
+  compositing: CompositorNodeTree   # 5.x: bpy.data.node_groups.new(name, "CompositorNodeTree")
+
+shader_nodes:
+  # --- salidas ---
+  - bl_idname: ShaderNodeOutputMaterial
+    role: output
+    inputs: [Surface, Volume, Displacement, Thickness]   # Thickness añadido con EEVEE Next (4.2)
+    confidence: partial
+  - bl_idname: ShaderNodeOutputWorld
+    role: output
+    inputs: [Surface, Volume]
+    confidence: partial
+  - bl_idname: ShaderNodeOutputLight
+    role: output
+    confidence: verified
+  - bl_idname: ShaderNodeOutputAOV
+    role: output
+    note: "Escribe en un AOV declarado en view_layer.aovs; el nombre del AOV debe coincidir."
+    confidence: verified
+
+  # --- shaders ---
+  - bl_idname: ShaderNodeBsdfPrincipled
+    role: shader
+    outputs: [BSDF]
+    confidence: verified
+  - bl_idname: ShaderNodeMixShader
+    role: shader
+    inputs_by_index: [Fac, Shader, Shader]
+    note: "Los dos sockets de shader comparten nombre: conecta por índice (1 y 2), no por nombre."
+    confidence: partial
+  - bl_idname: ShaderNodeAddShader
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeEmission
+    role: shader
+    inputs: [Color, Strength]
+    confidence: partial
+  - bl_idname: ShaderNodeBsdfTransparent
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeBsdfDiffuse
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeBsdfGlass
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeBsdfRefraction
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeBsdfMetallic
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeBsdfSheen
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeBsdfAnisotropic
+    role: shader
+    note: "4.0 fusionó Glossy y Anisotropic. `ShaderNodeBsdfGlossy` sigue aceptándose como alias al crear, pero produce un ShaderNodeBsdfAnisotropic."
+    confidence: verified
+  - bl_idname: ShaderNodeSubsurfaceScattering
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeVolumePrincipled
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeVolumeScatter
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeVolumeAbsorption
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeBackground
+    role: shader
+    inputs: [Color, Strength]
+    note: "Nodo de world, no de material."
+    confidence: partial
+  - bl_idname: ShaderNodeHoldout
+    role: shader
+    confidence: verified
+  - bl_idname: ShaderNodeEeveeSpecular
+    role: shader
+    note: "Exclusivo de EEVEE; Cycles no lo evalúa."
+    confidence: verified
+
+  # --- texturas ---
+  - bl_idname: ShaderNodeTexImage
+    role: texture
+    outputs: [Color, Alpha]
+    properties:
+      image: "Image | None"
+      interpolation: ["Linear", "Closest", "Cubic", "Smart"]   # ojo: capitalizado, no MAYÚSCULAS
+      projection: ["FLAT", "BOX", "SPHERE", "TUBE"]
+      extension: ["REPEAT", "EXTEND", "CLIP", "MIRROR"]
+      projection_blend: float
+      image_user: ImageUser
+    confidence: verified
+  - bl_idname: ShaderNodeTexEnvironment
+    role: texture
+    note: "Para HDRI de world. projection: EQUIRECTANGULAR | MIRROR_BALL."
+    confidence: verified
+  - bl_idname: ShaderNodeTexNoise
+    role: texture
+    confidence: verified
+  - bl_idname: ShaderNodeTexVoronoi
+    role: texture
+    confidence: verified
+  - bl_idname: ShaderNodeTexGradient
+    role: texture
+    confidence: verified
+  - bl_idname: ShaderNodeTexChecker
+    role: texture
+    confidence: verified
+  - bl_idname: ShaderNodeTexSky
+    role: texture
+    note: "5.0 eliminó las entradas sun_direction, turbidity y ground_albedo."
+    confidence: verified
+  - bl_idname: ShaderNodeTexIES
+    role: texture
+    confidence: verified
+  - bl_idname: ShaderNodeTexGabor
+    role: texture
+    confidence: verified
+
+  # --- vector / utilidad ---
+  - bl_idname: ShaderNodeTexCoord
+    role: input
+    outputs: [Generated, Normal, UV, Object, Camera, Window, Reflection]
+    properties: {object: "Object | None", from_instancer: bool}
+    confidence: partial
+  - bl_idname: ShaderNodeUVMap
+    role: input
+    properties: {uv_map: str, from_instancer: bool}
+    confidence: verified
+  - bl_idname: ShaderNodeMapping
+    role: vector
+    inputs: [Vector, Location, Rotation, Scale]
+    properties: {vector_type: ["POINT", "TEXTURE", "VECTOR", "NORMAL"]}
+    confidence: partial
+  - bl_idname: ShaderNodeNormalMap
+    role: vector
+    inputs: [Strength, Color]
+    outputs: [Normal]
+    properties:
+      space: ["TANGENT", "OBJECT", "WORLD", "BLENDER_OBJECT", "BLENDER_WORLD"]
+      uv_map: str
+    confidence: verified
+  - bl_idname: ShaderNodeBump
+    role: vector
+    inputs: [Strength, Distance, Height, Normal]
+    confidence: partial
+  - bl_idname: ShaderNodeDisplacement
+    role: vector
+    inputs: [Height, Midlevel, Scale, Normal]
+    note: "Va al socket Displacement del output; requiere material.displacement_method != 'BUMP' para desplazamiento real."
+    confidence: partial
+  - bl_idname: ShaderNodeVectorDisplacement
+    role: vector
+    confidence: verified
+  - bl_idname: ShaderNodeSeparateColor
+    role: converter
+    properties: {mode: ["RGB", "HSV", "HSL"]}
+    confidence: partial
+  - bl_idname: ShaderNodeCombineColor
+    role: converter
+    confidence: verified
+  - bl_idname: ShaderNodeMix
+    role: converter
+    note: "Sustituye a ShaderNodeMixRGB. data_type: FLOAT|VECTOR|RGBA|ROTATION; sockets duplicados por tipo, conecta por índice."
+    confidence: partial
+  - bl_idname: ShaderNodeMixRGB
+    role: converter
+    note: "Legacy, aún registrado. Prefiere ShaderNodeMix en obra nueva."
+    confidence: verified
+  - bl_idname: ShaderNodeValToRGB
+    role: converter
+    note: "Es el Color Ramp. Interfaz: node.color_ramp.elements."
+    confidence: verified
+  - bl_idname: ShaderNodeMath
+    role: converter
+    confidence: verified
+  - bl_idname: ShaderNodeMapRange
+    role: converter
+    confidence: verified
+  - bl_idname: ShaderNodeAttribute
+    role: input
+    properties: {attribute_name: str, attribute_type: ["GEOMETRY", "OBJECT", "INSTANCER", "VIEW_LAYER"]}
+    confidence: partial
+  - bl_idname: ShaderNodeVertexColor
+    role: input
+    confidence: verified
+  - bl_idname: ShaderNodeNewGeometry
+    role: input
+    note: "Es el nodo Geometry (Position, Normal, Incoming, Backfacing…)."
+    confidence: verified
+  - bl_idname: ShaderNodeObjectInfo
+    role: input
+    confidence: verified
+  - bl_idname: ShaderNodeLightPath
+    role: input
+    note: "Cycles: sus salidas no tienen equivalencia completa en EEVEE."
+    confidence: verified
+  - bl_idname: ShaderNodeShaderToRGB
+    role: converter
+    note: "Exclusivo de EEVEE. Cycles falla/ignora. Base del NPR en EEVEE."
+    confidence: verified
+
+# Principled BSDF: nombres de socket de entrada.
+# Los renombrados de 4.0 están verificados en las release notes; el resto sale del manual 5.2.
+principled_bsdf:
+  renamed_in_4_0:      # antiguo -> nuevo (release notes 4.0 Python API)
+    Subsurface: Subsurface Weight
+    Subsurface Color: "<eliminado: usar Base Color>"
+    Specular: Specular IOR Level
+    Transmission: Transmission Weight
+    Coat: Coat Weight
+    Sheen: Sheen Weight
+    Emission: Emission Color
+  type_changed_in_4_0:
+    Specular Tint: "float -> color"
+  base_inputs_verified:      # manual 5.2, panel principal
+    - Base Color
+    - Metallic
+    - Roughness
+    - IOR
+    - Alpha
+    - Normal
+    - Thin Wall            # visible en 5.2; no existe en 4.5
+  panel_inputs_partial:      # nombre = panel + socket; confirmar con node.inputs.keys()
+    Diffuse: [Diffuse Roughness]
+    Subsurface: [Subsurface Weight, Subsurface Radius, Subsurface Scale, Subsurface IOR, Subsurface Anisotropy]
+    Specular: [Specular IOR Level, Specular Tint, Anisotropic, Anisotropic Rotation, Tangent]
+    Transmission: [Transmission Weight]
+    Coat: [Coat Weight, Coat Roughness, Coat IOR, Coat Tint, Coat Normal]
+    Sheen: [Sheen Weight, Sheen Roughness, Sheen Tint]
+    Emission: [Emission Color, Emission Strength]
+    Thin Film: [Thin Film Thickness, Thin Film IOR]
+  enum_properties:
+    distribution: ["GGX", "MULTI_GGX"]
+    subsurface_method: ["BURLEY", "RANDOM_WALK", "RANDOM_WALK_SKIN", "RANDOM_WALK_LEGACY"]
+  cycles_only_inputs:        # el manual los marca "Cycles Only"; EEVEE los ignora
+    - Diffuse Roughness
+    - Subsurface IOR
+    - Subsurface Anisotropy
+    - Anisotropic
+    - Anisotropic Rotation
+    - Thin Film Thickness
+    - Thin Film IOR
+
+compositor_nodes:
+  # 5.x: el árbol vive en scene.compositing_node_group (CompositorNodeTree) y la
+  # salida final es un NodeGroupOutput con un socket "Image", no CompositorNodeComposite.
+  present_in_5_2:
+    - CompositorNodeRLayers
+    - CompositorNodeImage
+    - CompositorNodeViewer
+    - CompositorNodeOutputFile
+    - CompositorNodeDenoise
+    - CompositorNodeGlare
+    - CompositorNodeBlur
+    - CompositorNodeBokehBlur
+    - CompositorNodeDefocus
+    - CompositorNodeAlphaOver
+    - CompositorNodeZcombine
+    - CompositorNodeSetAlpha
+    - CompositorNodeCryptomatteV2
+    - CompositorNodeKeying
+    - CompositorNodeColorBalance
+    - CompositorNodeColorCorrection
+    - CompositorNodeCurveRGB
+    - CompositorNodeHueSat
+    - CompositorNodeExposure
+    - CompositorNodeTonemap
+    - CompositorNodeConvertColorSpace
+    - CompositorNodeConvertToDisplay      # nuevo en 5.0
+    - CompositorNodeImageInfo
+    - CompositorNodeImageCoordinates
+    - CompositorNodeScale
+    - CompositorNodeTransform
+    - CompositorNodeTranslate
+    - CompositorNodeRotate
+    - CompositorNodeCrop
+    - CompositorNodeKuwahara
+    - CompositorNodeAntiAliasing
+    - CompositorNodeSceneTime
+  absent_in_5_2:
+    - CompositorNodeComposite         # sustituido por NodeGroupOutput del compositing node group
+    - CompositorNodeMath              # usar ShaderNodeMath
+    - CompositorNodeMixRGB            # usar ShaderNodeMix
+  replaced_by_shader_equivalent_in_5_0:
+    CompositorNodeGamma: ShaderNodeGamma
+  output_file_node_api:
+    "4.5": {base_path: str, slots: "file_slots[i].path"}
+    "5.0+": {directory: str, file_name: str, items: "file_output_items[i].name"}

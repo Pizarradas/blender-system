@@ -1,0 +1,247 @@
+# data_path habituales y enums del dominio ANM (valores en inglés literal, sin traducir).
+# pack: ANM
+# verified_on: "2026-09-12"
+# verified_against: ["4.5.13", "5.2.1"]
+# Fuentes:
+#   - https://docs.blender.org/api/current/bpy.types.FCurve.html
+#   - https://docs.blender.org/api/current/bpy.types.Keyframe.html
+#   - https://docs.blender.org/api/current/bpy.types.Constraint.html
+#   - https://docs.blender.org/api/current/bpy.types.KinematicConstraint.html
+#   - https://docs.blender.org/api/current/bpy.types.Driver.html
+#   - https://docs.blender.org/api/current/bpy.types.DriverVariable.html
+#   - https://docs.blender.org/api/current/bpy.types.DriverTarget.html
+#   - https://docs.blender.org/api/current/bpy.types.NlaStrip.html
+#   - https://docs.blender.org/api/current/bpy.types.PoseBone.html
+#   - https://docs.blender.org/api/current/bpy.types.RigidBodyObject.html
+#   - https://docs.blender.org/api/current/bpy.types.Scene.html
+
+meta:
+  pack: ANM
+  id: DATA-ANM-DATAPATHS-ENUMS
+  authority: normative
+
+data_paths:
+  objeto:
+    - path: "location"
+      indices: [0, 1, 2]
+      nota: "array_index 0=X, 1=Y, 2=Z. `keyframe_insert('location')` sin `index` crea las tres curvas."
+    - path: "rotation_euler"
+      indices: [0, 1, 2]
+      nota: "Solo válido si `rotation_mode` es 'XYZ'…'ZYX'."
+    - path: "rotation_quaternion"
+      indices: [0, 1, 2, 3]
+      nota: "Orden W, X, Y, Z. Solo si `rotation_mode == 'QUATERNION'`."
+    - path: "rotation_axis_angle"
+      indices: [0, 1, 2, 3]
+      nota: "Solo si `rotation_mode == 'AXIS_ANGLE'`."
+    - path: "scale"
+      indices: [0, 1, 2]
+    - path: "hide_viewport"
+      indices: [-1]
+      nota: "Booleano: usa interpolación 'CONSTANT'."
+    - path: "hide_render"
+      indices: [-1]
+  pose_bone:
+    - path: 'pose.bones["Name"].location'
+      indices: [0, 1, 2]
+      nota: "Desde el objeto armature. `PoseBone.keyframe_insert('location')` usa el path relativo 'location'."
+    - path: 'pose.bones["Name"].rotation_quaternion'
+      indices: [0, 1, 2, 3]
+    - path: 'pose.bones["Name"].scale'
+      indices: [0, 1, 2]
+    - path: 'pose.bones["Name"].constraints["Name"].influence'
+      indices: [-1]
+    - path: 'pose.bones["Name"]["custom_prop"]'
+      indices: [-1]
+      nota: "Custom property: comillas dobles dentro del path."
+  otros:
+    - path: 'modifiers["Name"].width'
+      indices: [-1]
+      nota: "Path de modificador; típico destino de driver."
+    - path: 'data.shape_keys.key_blocks["Name"].value'
+      indices: [-1]
+      nota: "Vive en el ID de shape keys, no en el objeto: su animación usa otro AnimData."
+    - path: "hide_viewport"
+      indices: [-1]
+
+enums:
+  Keyframe.interpolation:
+    valores: ["CONSTANT", "LINEAR", "BEZIER", "SINE", "QUAD", "CUBIC", "QUART", "QUINT", "EXPO", "CIRC", "BACK", "BOUNCE", "ELASTIC"]
+    default: "CONSTANT"
+    nota: >-
+      Enum `Beztriple Interpolation Mode Items`. La referencia de 5.2 documenta 'CONSTANT' como default de
+      la propiedad; el valor que reciben las claves nuevas creadas por la UI depende de la preferencia
+      *New F-Curve Defaults*, así que fíjalo explícitamente en scripts.
+    authority: normative
+  Keyframe.easing:
+    valores: ["AUTO", "EASE_IN", "EASE_OUT", "EASE_IN_OUT"]
+    default: "AUTO"
+    authority: normative
+  Keyframe.type:
+    valores: ["KEYFRAME", "BREAKDOWN", "MOVING_HOLD", "EXTREME", "JITTER", "GENERATED"]
+    nota: "Enum `Beztriple Keyframe Type Items`. Es el mismo dominio que `keyframe_type=` de `keyframe_points.insert()`."
+    authority: normative
+  Keyframe.handle_left_type:
+    valores: ["FREE", "ALIGNED", "VECTOR", "AUTO", "AUTO_CLAMPED"]
+    default: "FREE"
+    nota: "Mismo enum para `handle_right_type`."
+    authority: normative
+  FCurve.extrapolation:
+    valores: ["CONSTANT", "LINEAR"]
+    authority: normative
+    nota: "Solo dos valores. El comportamiento cíclico se logra con un modificador 'CYCLES', no aquí."
+  FCurveKeyframePoints.insert.options:
+    valores: ["REPLACE", "NEEDED", "FAST"]
+    authority: normative
+    nota: "Con 'FAST' hay que llamar después a `sort()` y `handles_recalc()`."
+  Object.rotation_mode:
+    valores: ["QUATERNION", "XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX", "AXIS_ANGLE"]
+    authority: normative
+  Constraint.owner_space:
+    valores: ["WORLD", "CUSTOM", "POSE", "LOCAL_WITH_PARENT", "LOCAL"]
+    default: "WORLD"
+    authority: normative
+    nota: "'POSE' y 'LOCAL_WITH_PARENT' solo tienen sentido en constraints de hueso."
+  Constraint.target_space:
+    valores: ["WORLD", "CUSTOM", "POSE", "LOCAL_WITH_PARENT", "LOCAL", "LOCAL_OWNER_ORIENT"]
+    default: "WORLD"
+    authority: normative
+  Driver.type:
+    valores: ["AVERAGE", "SUM", "SCRIPTED", "MIN", "MAX"]
+    authority: normative
+    nota: "Prefiere todo menos 'SCRIPTED': no depende de *Auto Run Python Scripts*."
+  DriverVariable.type:
+    valores: ["SINGLE_PROP", "TRANSFORMS", "ROTATION_DIFF", "LOC_DIFF", "CONTEXT_PROP"]
+    authority: normative
+  DriverTarget.transform_type:
+    valores: ["LOC_X", "LOC_Y", "LOC_Z", "ROT_X", "ROT_Y", "ROT_Z", "ROT_W", "SCALE_X", "SCALE_Y", "SCALE_Z", "SCALE_AVG"]
+    default: "LOC_X"
+    nota: "Ojo al orden: 'ROT_W' va DESPUÉS de 'ROT_Z' en este enum."
+    authority: normative
+  DriverTarget.transform_space:
+    valores: ["WORLD_SPACE", "TRANSFORM_SPACE", "LOCAL_SPACE"]
+    default: "WORLD_SPACE"
+    nota: >-
+      'TRANSFORM_SPACE' excluye parenting/restpose y constraints; 'LOCAL_SPACE' incluye constraints pero no
+      parenting/restpose.
+    authority: normative
+  NlaStrip.blend_type:
+    valores: ["REPLACE", "COMBINE", "ADD", "SUBTRACT", "MULTIPLY"]
+    default: "REPLACE"
+    authority: normative
+  NlaStrip.extrapolation:
+    valores: ["NOTHING", "HOLD", "HOLD_FORWARD"]
+    default: "HOLD"
+    authority: normative
+    nota: "El default 'HOLD' hace que el strip afecte a frames fuera de su rango; ponlo en 'NOTHING' si no lo quieres."
+  AnimData.action_blend_type:
+    valores: ["REPLACE", "COMBINE", "ADD", "SUBTRACT", "MULTIPLY"]
+    authority: normative
+  AnimData.action_extrapolation:
+    valores: ["NOTHING", "HOLD", "HOLD_FORWARD"]
+    authority: normative
+  RigidBodyObject.type:
+    valores: ["ACTIVE", "PASSIVE"]
+    default: "ACTIVE"
+    authority: normative
+  RigidBodyObject.collision_shape:
+    valores: ["BOX", "SPHERE", "CAPSULE", "CYLINDER", "CONE", "CONVEX_HULL", "MESH", "COMPOUND"]
+    default: "BOX"
+    authority: normative
+    nota: "'MESH' y 'COMPOUND' solo son válidas para cuerpos pasivos o con coste alto."
+  RigidBodyObject.mesh_source:
+    valores: ["BASE", "DEFORM", "FINAL"]
+    authority: normative
+  KinematicConstraint.ik_type:
+    valores: ["COPY_POSE", "DISTANCE"]
+    default: "COPY_POSE"
+    authority: normative
+  KinematicConstraint.limit_mode:
+    valores: ["LIMITDIST_INSIDE", "LIMITDIST_OUTSIDE", "LIMITDIST_ONSURFACE"]
+    default: "LIMITDIST_INSIDE"
+    nota: "Solo aplica con `ik_type = 'DISTANCE'`."
+    authority: normative
+  KinematicConstraint.reference_axis:
+    valores: ["BONE", "TARGET"]
+    default: "BONE"
+    authority: normative
+  KinematicConstraint.iterations:
+    valores: null
+    default: 0
+    nota: "Entero, no enum. El default documentado es 0; fíjalo (p. ej. 500) si quieres convergencia estable."
+    authority: normative
+  Constraint.type:
+    valores: ["CAMERA_SOLVER", "FOLLOW_TRACK", "OBJECT_SOLVER", "COPY_LOCATION", "COPY_ROTATION", "COPY_SCALE", "COPY_TRANSFORMS", "LIMIT_DISTANCE", "LIMIT_LOCATION", "LIMIT_ROTATION", "LIMIT_SCALE", "MAINTAIN_VOLUME", "TRANSFORM", "TRANSFORM_CACHE", "CLAMP_TO", "DAMPED_TRACK", "IK", "LOCKED_TRACK", "SPLINE_IK", "STRETCH_TO", "TRACK_TO", "ACTION", "ARMATURE", "CHILD_OF", "FLOOR", "FOLLOW_PATH", "GEOMETRY_ATTRIBUTE", "PIVOT", "SHRINKWRAP"]
+    nota: >-
+      Enum `Constraint Type Items`, dominio de `constraints.new(type)`. 'IK' y 'SPLINE_IK' solo son válidos
+      en `PoseBone.constraints`. 'GEOMETRY_ATTRIBUTE' existe en 5.2; no se ha comprobado en 4.5.
+    authority: normative
+  ActionSlot.target_id_type:
+    valores_habituales: ["OBJECT", "MESH", "MATERIAL", "SCENE", "KEY", "CAMERA", "LIGHT", "NODETREE"]
+    authority: guidance
+    nota: >-
+      Es el enum de tipos de ID de Blender; aquí solo se listan los habituales en animación. Deriva el valor
+      del ID real, por ejemplo con `id.id_type` o con `AnimData.action_suitable_slots`, en lugar de teclearlo.
+
+tipos_de_constraint_frecuentes:
+  # `pose_bone.constraints.new(type)` / `object.constraints.new(type)`
+  - type: "COPY_LOCATION"
+    espacios_relevantes: ["owner_space", "target_space"]
+    nota: "Con `target_space='LOCAL'` copia el canal local, no la posición mundial."
+  - type: "COPY_ROTATION"
+    espacios_relevantes: ["owner_space", "target_space"]
+    nota: "Pisa el canal de rotación animado: comprueba `BKB-ANM-L3-014`."
+  - type: "COPY_SCALE"
+    espacios_relevantes: ["owner_space", "target_space"]
+  - type: "COPY_TRANSFORMS"
+    espacios_relevantes: ["owner_space", "target_space"]
+    nota: "Con `influence=1` anula por completo la animación del canal."
+  - type: "LIMIT_ROTATION"
+    espacios_relevantes: ["owner_space"]
+  - type: "LIMIT_LOCATION"
+    espacios_relevantes: ["owner_space"]
+  - type: "TRANSFORM"
+    espacios_relevantes: ["owner_space", "target_space"]
+  - type: "IK"
+    espacios_relevantes: ["owner_space", "target_space"]
+    nota: "Solo en pose bones. Fija `chain_count`: el default 0 recorre toda la cadena."
+  - type: "SPLINE_IK"
+    espacios_relevantes: ["owner_space"]
+    nota: "Solo en pose bones; requiere una curva como target."
+  - type: "CHILD_OF"
+    espacios_relevantes: []
+    nota: "No tiene `owner_space`/`target_space`; usa `inverse_matrix`, que hay que fijar explícitamente."
+  - type: "ARMATURE"
+    espacios_relevantes: []
+    nota: "Multi-target con pesos; sustituto de CHILD_OF para deformaciones mezcladas."
+  - type: "ACTION"
+    espacios_relevantes: ["target_space"]
+    nota: "Autoasigna el action slot, al contrario que `AnimData.action`."
+  - type: "FOLLOW_PATH"
+    espacios_relevantes: []
+    nota: "Depende de la evaluación de la curva: su orden en la pila importa."
+
+orden_de_evaluacion:
+  descripcion: >-
+    La pila de constraints se evalúa de arriba abajo, y el resultado de cada uno alimenta al siguiente.
+    La animación de F-Curves se aplica ANTES de la pila: un constraint con `influence = 1` sobre el mismo
+    canal la sustituye por completo.
+  reordenar: "`constraints.move(from_index, to_index)`; nunca reconstruyas la pila para reordenarla."
+  authority: normative
+
+tiempo:
+  Scene.frame_set:
+    firma: "frame_set(frame, *, subframe=0.0)"
+    nota: "Actualiza de inmediato todos los objetos y view layers; es la forma correcta de forzar evaluación."
+    authority: normative
+  Scene.frame_current:
+    nota: "Asignarlo NO garantiza la actualización completa del depsgraph; usa `frame_set`."
+    authority: normative
+  fps:
+    campos: ["render.fps", "render.fps_base"]
+    nota: "El fps real es `fps / fps_base`. 29.97 se expresa como fps=30, fps_base=1.001."
+    authority: normative
+  simulation_range:
+    campos: ["simulation_frame_start", "simulation_frame_end"]
+    nota: "Independientes de `frame_start`/`frame_end`: revísalos antes de simular."
+    authority: normative

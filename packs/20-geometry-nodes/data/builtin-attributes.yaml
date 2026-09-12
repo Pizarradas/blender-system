@@ -1,0 +1,142 @@
+# data/builtin-attributes.yaml
+# Atributos integrados (built-in) y nombres reservados que NO debes usar para
+# atributos propios, mas las reglas de interpolacion entre dominios.
+#
+# Fuente principal:
+#   https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/attributes_reference.html
+#   https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/fields.html
+# verified_on: 2026-09-12
+# verified_against: ["4.5", "5.2"]
+
+meta:
+  pack: GEO
+  verified_on: "2026-09-12"
+  sources:
+    - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/attributes_reference.html
+    - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/fields.html
+    - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/instances/realize_instances.html
+
+# Atributos integrados con nodo de lectura/escritura propio.
+# Escribirlos con Store Named Attribute funciona, pero si te equivocas de tipo o de
+# dominio rompes la geometria: usa el nodo dedicado cuando exista.
+builtin:
+  - name: position
+    type: Vector
+    domain: Point
+    write_node: Set Position (GeometryNodeSetPosition)
+    read_node: Position (GeometryNodeInputPosition)
+  - name: radius
+    type: Float
+    domain: Point
+    applies_to: [pointcloud, curve]
+    read_node: Radius (GeometryNodeInputRadius)
+  - name: id
+    type: Integer
+    domain: Point
+    write_node: Set ID (GeometryNodeSetID)
+    read_node: ID (GeometryNodeInputID)
+    note: >
+      Se usa para estabilidad entre frames (instancias, simulaciones). Realize Instances
+      lo trata de forma especial para evitar ids duplicados.
+  - name: material_index
+    type: Integer
+    domain: Face
+    write_node: Set Material Index (GeometryNodeSetMaterialIndex)
+    read_node: Material Index (GeometryNodeInputMaterialIndex)
+    note: Indice dentro de la lista de material slots del objeto evaluado.
+  - name: sharp_edge
+    type: Boolean
+    domain: Edge
+  - name: sharp_face
+    type: Boolean
+    domain: Face
+    note: True = flat shading. Set Shade Smooth escribe su negacion.
+  - name: resolution
+    type: Integer
+    domain: Spline
+    note: El dominio "Spline" se identifica como CURVE en la API.
+  - name: cyclic
+    type: Boolean
+    domain: Spline
+  - name: handle_left
+    type: Vector
+    domain: Point
+    applies_to: [bezier curve]
+  - name: handle_right
+    type: Vector
+    domain: Point
+    applies_to: [bezier curve]
+
+# Nombres reservados o implicitos: existen para otras partes de Blender.
+# No los reutilices para datos propios.
+reserved_names:
+  - bevel_weight_vert
+  - bevel_weight_edge
+  - crease_edge
+  - crease_vert
+  - custom_normal
+  - freestyle_edge
+  - freestyle_face
+  - rest_position
+  - sculpt_face_set
+  - sculpt_mask
+  - surface_uv_coordinate
+  - uv_seam
+  - velocity
+
+naming_convention:
+  recommended_prefix: "gn_"
+  rationale: >
+    Un prefijo propio evita colisiones con built-ins, con nombres reservados y con
+    vertex groups / UV maps existentes. Colision observada: un vertex group y un UV map
+    con el MISMO nombre hacen que solo uno sea accesible.
+  forbidden:
+    - "Nombres que empiecen por '.' (atributos internos de Blender)."
+    - "Reutilizar el nombre de un vertex group existente si no quieres sobrescribirlo."
+
+collision_rules:
+  - "Un vertex group y un atributo del mismo nombre son la MISMA entidad: escribir el atributo modifica el grupo."
+  - "Si cambias el tipo de datos de un atributo que era vertex group y deja de ser Float, deja de funcionar como vertex group."
+  - "Dos datos distintos (p.ej. vertex group y UV map) con el mismo nombre -> solo uno queda accesible."
+
+anonymous_attributes:
+  what: >
+    Atributos sin nombre que el sistema crea para pasar datos de campo entre nodos
+    (salidas de Capture Attribute, de zonas, del socket de una zona...).
+  rules:
+    - "Solo son validos sobre la geometria en la que se generaron: no se pueden leer sobre geometria no relacionada."
+    - "Para llevar datos entre geometrias distintas usa Sample Index / Sample Nearest / Sample Nearest Surface (o Transfer Attributes en 5.2+)."
+    - "Los nodos de simulacion NO propagan atributos anonimos a traves de la zona salvo que los guardes explicitamente en el estado de la simulacion."
+    - "No son visibles como named attributes en el spreadsheet salvo que actives la vista correspondiente; si necesitas inspeccionarlos, guardalos con Store Named Attribute temporalmente."
+
+domain_interpolation:
+  principle: >
+    Al evaluar un campo en un dominio distinto del original, Geometry Nodes adapta
+    el valor automaticamente. La adaptacion depende del par de dominios y del tipo
+    de dato (los booleanos usan reglas logicas, no promedios).
+  rules:
+    - from: Point
+      to: [Edge, Face, Corner]
+      how: "Promedio de los puntos implicados (booleano: True si TODOS los puntos son True)."
+    - from: [Edge, Face]
+      to: Point
+      how: "Promedio de los elementos conectados al punto (booleano: True si ALGUNO es True)."
+    - from: Corner
+      to: Point
+      how: "Promedio de los corners de ese punto."
+    - from: Face
+      to: Corner
+      how: "Copia directa del valor de la cara a cada corner."
+    - from: Point
+      to: Instance
+      how: "No hay interpolacion implicita entre dominios de componentes distintos: usa Sample Index o Capture Attribute."
+  authority: experimental
+  authority_note: >
+    La tabla de arriba resume la seccion de interpolacion del manual pero NO se ha
+    verificado regla por regla con casos de prueba. Antes de depender de una regla
+    concreta, comprueba el resultado en el spreadsheet.
+
+realize_instances_attribute_rules:
+  - "Al realizar, se unen los atributos de todas las instancias; si un nombre existe con tipos distintos se elige el tipo de mayor complejidad."
+  - "Si la geometria base y la instancia tienen el mismo atributo, gana el de la geometria base."
+  - "Con varias instancias de volumen, solo el primer componente de volumen pasa a la salida."

@@ -1,0 +1,141 @@
+# Matriz de versiones soportadas por el repositorio.
+# Consultada por el agente en la fase PROBE (ver governance/02-contrato-de-version.md).
+# Fuentes:
+#   https://www.blender.org/download/lts/
+#   https://developer.blender.org/docs/release_notes/
+#   https://developer.blender.org/docs/release_notes/compatibility/
+#   https://developer.blender.org/docs/handbook/release_process/release_cycle/
+
+meta:
+  updated_on: "2026-09-12"
+  target_primary: "5.2"       # LTS actual, objetivo principal del repo
+  target_floor: "4.5"         # suelo de compatibilidad
+  review_cadence_months: 4    # Blender publica 3 releases estables al año
+
+profiles:
+  supported:    "reglas verificadas; operación normal"
+  lts-legacy:   "LTS aún soportada por Blender; filtra reglas por version_min"
+  bleeding:     "más nueva que el repo; introspecciona antes de usar API no verificada"
+  unsupported:  "no ejecutar recetas; pedir confirmación explícita al usuario"
+
+versions:
+  - version: "5.2"
+    released: "2026-07-14"
+    latest_patch: "5.2.1"
+    patch_date: "2026-08-25"
+    lts: true
+    status: current
+    profile: supported
+    support_until: "2028-07"
+
+  - version: "5.1"
+    released: "2026-03-17"
+    lts: false
+    status: eol
+    eol_date: "2026-07-14"
+    profile: lts-legacy
+
+  - version: "5.0"
+    released: "2025-11-18"
+    lts: false
+    status: eol
+    profile: lts-legacy
+    notes: "Introduce cambios rompientes de Python API. Ver breaking_changes."
+
+  - version: "4.5"
+    released: "2025-07-15"
+    lts: true
+    status: maintained
+    profile: supported
+    support_until: "2027-07"
+
+  - version: "4.2"
+    released: "2024-07"
+    lts: true
+    status: eol
+    eol_date: "2026-07"
+    profile: unsupported
+
+  - version: "4.4"
+    released: "2025-03"
+    lts: false
+    status: eol
+    profile: unsupported
+    notes: "Relevante solo como origen de cambios rompientes (Strip, action slots)."
+
+breaking_changes:
+  - since: "4.4"
+    area: vse
+    change: "bpy.types.Sequence y tipos relacionados renombrados a bpy.types.Strip"
+    impact: high
+    source: https://developer.blender.org/docs/release_notes/compatibility/
+
+  - since: "4.4"
+    area: animation
+    change: "Asignar una Action puede no bastar para animar: hay que asignar también un action slot"
+    impact: critical
+    packs: [ANM]
+    source: https://developer.blender.org/docs/release_notes/compatibility/
+
+  - since: "4.4"
+    area: python
+    change: "Subclases de tipos de Blender con __init__/__new__ propios deben llamar a la función del padre"
+    impact: medium
+    source: https://developer.blender.org/docs/release_notes/compatibility/
+
+  - since: "5.0"
+    area: python
+    change: "Las propiedades de bpy.props ya no comparten contenedor con las Custom Properties; se elimina el acceso tipo diccionario"
+    detail: "bpy.context.scene['cycles'] deja de funcionar. Usar property_unset() y bl_system_properties_get()."
+    impact: critical
+    packs: [CORE, SHD]
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - since: "5.0"
+    area: python
+    change: "Nuevos accesores get_transform / set_transform en bpy.props"
+    detail: "set sin get es error; no combinar get con get_transform."
+    impact: medium
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - since: "5.0"
+    area: files
+    change: "Longitud máxima de nombre de data-block de 63 a 255 bytes"
+    detail: "Ficheros 5.x no abren en versiones anteriores a 4.5; enlazar desde 5.x a 4.5 falla con nombres largos."
+    impact: high
+    source: https://developer.blender.org/docs/release_notes/compatibility/
+
+  - since: "5.0"
+    area: platform
+    change: "Sin builds Intel en macOS, sin big-endian, sin Collada I/O"
+    detail: "Migrar intercambio a USD, glTF o FBX."
+    impact: medium
+    source: https://developer.blender.org/docs/release_notes/compatibility/
+
+  - since: "5.0"
+    area: shading
+    change: "material.use_nodes deprecado; devuelve siempre True y asignarlo no tiene efecto"
+    detail: "Eliminación prevista en 6.0. Comprobar material.node_tree is not None en su lugar."
+    impact: medium
+    packs: [SHD]
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - since: "5.0"
+    area: compositor
+    change: "El node tree de compositing es ahora su propio data-block; el nodo Composite se sustituye por Group Output"
+    detail: "El primer input del Group Output debe ser un socket Color; el resto se ignora."
+    impact: high
+    packs: [SHD]
+    source: https://developer.blender.org/docs/release_notes/5.0/compositor/
+
+  - since: "5.0"
+    area: gpu
+    change: "Constructor de gpu.types.GPUShader eliminado (deprecado en 4.5)"
+    detail: "Usar gpu.shader.*"
+    impact: low
+    source: https://developer.blender.org/docs/release_notes/4.5/python_api/
+
+file_compatibility:
+  - saved_with: "5.0+"
+    openable_by: ["4.5", "5.x"]
+    note: "Versiones anteriores a 4.5 lo declaran inválido."

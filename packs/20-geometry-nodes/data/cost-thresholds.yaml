@@ -1,0 +1,81 @@
+# data/cost-thresholds.yaml
+# Umbrales de coste aplicados al dominio GEO. Derivan de governance/05-limites-y-seguridad.md
+# (GOV-005): este fichero NO los redefine, solo los traduce a magnitudes medibles
+# dentro de un arbol de Geometry Nodes y a la formula con la que estimarlas antes
+# de ejecutar (INV-14).
+# verified_on: 2026-09-12
+
+meta:
+  pack: GEO
+  derives_from: governance/05-limites-y-seguridad.md
+  rule: Si la estimacion supera "block", para y pide confirmacion. Nunca ejecutes primero.
+
+thresholds:
+  evaluated_vertices_per_object:
+    warn: 1000000
+    block: 10000000
+    measure: |
+      dg = bpy.context.evaluated_depsgraph_get()
+      ev = obj.evaluated_get(dg)
+      me = ev.to_mesh()
+      n = len(me.vertices)
+      ev.to_mesh_clear()
+    estimate_before: "puntos_base * verts_por_instancia * factor_de_subdivision"
+  generated_instances:
+    warn: 100000
+    block: 1000000
+    measure: |
+      # sin realizar: contar los puntos de entrada de Instance on Points
+      # (Domain Size con component='POINTCLOUD' o 'MESH' segun el caso)
+      # tras evaluar, el recuento de instancias del objeto evaluado:
+      len(obj.evaluated_get(dg).instance_collection or [])  # experimental, no fiable
+    measure_note: >
+      No hay una via Python verificada para contar instancias del resultado de un
+      NODES modifier sin realizarlas. Estima desde la entrada (numero de puntos x
+      numero de instancias por punto) y verifica con el nodo Domain Size + spreadsheet.
+    authority_of_measure: experimental
+  subdivision_levels_viewport:
+    warn: 3
+    block: 5
+    growth_rule: "cada nivel multiplica las caras por ~4"
+  simulation_frames_to_bake:
+    warn: 100
+    block: 500
+    measure: "bake.frame_end - bake.frame_start + 1 por cada NodesModifierBake"
+  repeat_zone_iterations:
+    warn: 1000
+    block: 100000
+    authority: experimental
+    rationale: >
+      GOV-005 no fija un umbral para iteraciones de Repeat Zone. Estos valores son una
+      extrapolacion local del pack, no un dato oficial: el coste real es
+      iteraciones x coste_del_cuerpo, asi que la magnitud que debes comparar con los
+      umbrales de vertices/instancias es el producto, no el numero de iteraciones.
+
+high_cost_nodes:
+  # Nodos cuyo coste crece de forma no lineal o que materializan geometria.
+  - bl_idname: GeometryNodeRealizeInstances
+    why: convierte instancias en geometria real; memoria proporcional a instancias x complejidad
+    mitigation: mantener instancias hasta el final; realizar solo la rama que lo exija
+  - bl_idname: GeometryNodeSubdivisionSurface
+    why: ~x4 caras por nivel
+  - bl_idname: GeometryNodeSubdivideMesh
+    why: ~x4 caras por nivel
+  - bl_idname: GeometryNodeMeshBoolean
+    why: coste dependiente de la interseccion, no del recuento
+  - bl_idname: GeometryNodeMergeByDistance
+    why: busqueda espacial sobre todos los puntos
+  - bl_idname: GeometryNodeDistributePointsOnFaces
+    why: "con distribute_method='POISSON' el coste es muy superior a 'RANDOM'"
+  - bl_idname: GeometryNodeSimulationInput
+    why: estado por frame; el coste se acumula al hornear rangos largos
+  - bl_idname: GeometryNodeProximity
+    why: consulta espacial por elemento
+
+cheap_alternatives:
+  - instead_of: Realize Instances + Set Material
+    use: "Set Material sobre la geometria de la instancia antes de instanciar"
+  - instead_of: Realize Instances para contar elementos
+    use: "Domain Size (GeometryNodeAttributeDomainSize) con el component adecuado"
+  - instead_of: Subdivision Surface en el arbol
+    use: "un modifier SUBSURF posterior, que se puede desactivar en viewport de forma independiente"

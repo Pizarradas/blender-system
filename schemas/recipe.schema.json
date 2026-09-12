@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/blender-agent-kb/schemas/recipe.schema.json",
+  "title": "BKB Recipe front-matter",
+  "type": "object",
+  "required": ["id", "kind", "title", "pack", "level", "authority", "version_min", "verified_on",
+               "idempotent", "destructive", "cost", "verification"],
+  "$defs": {
+    "port": {
+      "description": "Puerto de entrada o salida. Dos formas admitidas: larga (objeto con name y type) y abreviada (cadena 'nombre: Tipo').",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["name", "type"],
+          "properties": {
+            "name": { "type": "string" },
+            "type": { "type": "string" },
+            "constraint": { "type": "string" },
+            "default": {}
+          }
+        },
+        { "type": "string", "minLength": 3 }
+      ]
+    }
+  },
+  "properties": {
+    "id": { "type": "string", "pattern": "^RCP-(CORE|MOD|GEO|SHD|ANM)-[0-9]{3}$" },
+    "kind": { "const": "recipe" },
+    "title": { "type": "string", "minLength": 8, "maxLength": 120 },
+    "pack": { "enum": ["CORE", "MOD", "GEO", "SHD", "ANM"] },
+    "level": { "enum": ["L1", "L2", "L3", "L4"] },
+    "authority": { "enum": ["normative", "guidance", "experimental", "deprecated"] },
+    "version_min": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "version_max": { "type": "string", "pattern": "^([0-9]+\\.[0-9]+)?$" },
+    "verified_on": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "verified_against": { "type": "array", "items": { "type": "string" } },
+    "inputs": { "type": "array", "items": { "$ref": "#/$defs/port" } },
+    "outputs": { "type": "array", "items": { "$ref": "#/$defs/port" } },
+    "idempotent": { "type": "boolean" },
+    "destructive": { "type": "boolean" },
+    "cost": { "enum": ["low", "medium", "high", "blocking"] },
+    "requires": { "type": "array", "items": { "type": "string" } },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "verification": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "enum": ["V-GEO", "V-MOD", "V-NODE", "V-MAT", "V-ANIM", "V-RENDER", "V-PERF"] }
+    },
+    "sources": { "type": "array", "items": { "type": "string", "format": "uri" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "destructive": { "const": true } } },
+      "then": { "required": ["sources"] }
+    }
+  ],
+  "additionalProperties": true
+}

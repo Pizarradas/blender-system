@@ -1,0 +1,168 @@
+# Matriz de la API de Action / slots por rama de Blender.
+# pack: ANM
+# verified_on: "2026-09-12"
+# verified_against: ["4.5.13", "5.2.1"]
+# Prosa en español; identificadores en inglés literal, tal como los expone bpy.
+# Fuentes:
+#   - https://developer.blender.org/docs/release_notes/4.4/python_api/
+#   - https://developer.blender.org/docs/release_notes/5.0/python_api/
+#   - https://docs.blender.org/api/current/bpy.types.Action.html
+#   - https://docs.blender.org/api/current/bpy.types.AnimData.html
+#   - https://docs.blender.org/api/current/bpy.types.ActionKeyframeStrip.html
+#   - https://docs.blender.org/api/current/bpy.types.ActionChannelbag.html
+#   - https://docs.blender.org/api/current/bpy_extras.anim_utils.html
+
+meta:
+  pack: ANM
+  id: DATA-ANM-ACTION-API-MATRIX
+  authority: normative
+  primary_target: "5.2"
+  compat_floor: "4.5"
+  nota: >-
+    docs.blender.org/api/current corresponde a 5.2. Las afirmaciones sobre 4.5 provienen de las
+    release notes de 4.4 y 5.0 (qué se añadió y qué se eliminó), no de la referencia 4.5 en línea.
+
+hitos:
+  - version: "4.4"
+    cambio: "Se introducen las slotted actions: asignar `AnimData.action` ya no basta, hay que asignar también `AnimData.action_slot`."
+    authority: normative
+  - version: "5.0"
+    cambio: "Se eliminan `Action.fcurves`, `Action.groups` y `Action.id_root`. Toda F-Curve vive en un `ActionChannelbag`."
+    authority: normative
+  - version: "5.0"
+    cambio: "`FCurve.action_group` pasa a llamarse `group_name`; el keyword de `fcurves.new()`/`ensure()` sigue el mismo renombrado."
+    authority: normative
+  - version: "5.0"
+    cambio: "Se añaden `ActionChannelbagFCurves.ensure()` y `bpy_extras.anim_utils.action_ensure_channelbag_for_slot`."
+    authority: normative
+
+propiedades:
+  # existe_45 se deduce de las release notes; existe_52 está verificado en la referencia en línea.
+  - nombre: "Action.fcurves"
+    existe_45: true
+    existe_52: false
+    reemplazo: "layer.strips[0].channelbag(slot).fcurves"
+    authority: normative
+  - nombre: "Action.groups"
+    existe_45: true
+    existe_52: false
+    reemplazo: "ActionChannelbag.groups"
+    authority: normative
+  - nombre: "Action.id_root"
+    existe_45: true
+    existe_52: false
+    reemplazo: "ActionSlot.target_id_type"
+    authority: normative
+  - nombre: "Action.slots"
+    existe_45: true
+    existe_52: true
+    reemplazo: null
+    authority: normative
+  - nombre: "Action.layers"
+    existe_45: true
+    existe_52: true
+    reemplazo: null
+    authority: normative
+  - nombre: "Action.is_action_legacy"
+    existe_45: true
+    existe_52: true
+    nota: "Discrimina la rama legacy de la layered en tiempo de ejecución."
+    authority: normative
+  - nombre: "Action.is_action_layered"
+    existe_45: true
+    existe_52: true
+    authority: normative
+  - nombre: "Action.fcurve_ensure_for_datablock(datablock, data_path, *, index=0, group_name='')"
+    existe_45: false
+    existe_52: true
+    nota: "Atajo de 5.x: resuelve slot y channelbag por el data-block dado."
+    authority: normative
+  - nombre: "AnimData.action_slot"
+    existe_45: true
+    existe_52: true
+    nota: "Sin esto asignado, la Action no anima nada."
+    authority: normative
+  - nombre: "AnimData.action_suitable_slots"
+    existe_45: true
+    existe_52: true
+    authority: normative
+  - nombre: "AnimData.last_slot_identifier"
+    existe_45: true
+    existe_52: true
+    authority: normative
+
+jerarquia_52:
+  Action:
+    slots: "ActionSlots — .new(id_type, name), .remove(slot), .active"
+    layers: "ActionLayers — .new(name); ActionLayer tiene name, strips, influence, mix_mode"
+  ActionLayer:
+    strips: "ActionStrips — .new(type='KEYFRAME')"
+  ActionKeyframeStrip:
+    channelbags: "colección de ActionChannelbag"
+    metodos:
+      - "channelbag(slot, *, ensure=False) -> ActionChannelbag | None"
+      - "key_insert(slot, data_path, array_index, value, time) -> bool"
+  ActionChannelbag:
+    campos: ["fcurves", "groups", "slot", "slot_handle"]
+  ActionChannelbagFCurves:
+    metodos:
+      - "new(data_path, *, index=0, group_name='')"
+      - "ensure(data_path, *, index=0, group_name='')"
+      - "find(data_path, *, index=0)"
+      - "new_from_fcurve(fcurve)"
+      - "remove(fcurve)"
+      - "clear()"
+  ActionSlot:
+    campos: ["identifier", "name_display", "handle", "target_id_type", "select", "show_expanded"]
+    metodos: ["users()", "duplicate()"]
+
+anim_utils:
+  - nombre: "action_get_channelbag_for_slot(action, slot)"
+    existe_45: unknown
+    existe_52: true
+    authority: experimental
+    nota: "Presente en 5.2. No se pudo confirmar su presencia exacta en 4.5."
+  - nombre: "action_get_first_suitable_slot(action)"
+    existe_45: unknown
+    existe_52: true
+    authority: experimental
+  - nombre: "action_ensure_channelbag_for_slot(action, slot)"
+    existe_45: false
+    existe_52: true
+    authority: normative
+    nota: "Añadida en 5.0 según las release notes."
+  - nombre: "animdata_get_channelbag_for_assigned_slot(animdata)"
+    existe_45: unknown
+    existe_52: true
+    authority: experimental
+  - nombre: "bake_action(obj, *, action, frames, bake_options)"
+    existe_45: true
+    existe_52: true
+    authority: normative
+  - nombre: "BakeOptions(only_selected, do_pose, do_object, do_visual_keying, do_constraint_clear, do_parents_clear, do_clean, do_location, do_rotation, do_scale, do_bbone, do_custom_props)"
+    existe_45: true
+    existe_52: true
+    authority: normative
+    nota: "Doce booleanos posicionales. Un orden equivocado no da error, da un bake equivocado."
+
+no_verificado:
+  - item: "Firma exacta de `ActionLayers.new()`"
+    detalle: "Solo se ha confirmado el uso posicional `action.layers.new('Layer')`. No se confirma si el nombre es opcional o keyword-only."
+    authority: experimental
+  - item: "Disponibilidad en 4.5 de los helpers de `anim_utils` marcados `unknown`"
+    detalle: "Comprobar en tiempo de ejecución con `hasattr(anim_utils, '<nombre>')` antes de usarlos."
+    authority: experimental
+
+patron_de_compatibilidad:
+  descripcion: >-
+    Detección por capacidades, nunca por número de versión suelto: comprobar `hasattr(action, 'fcurves')`
+    para la rama legacy y caer al channelbag en el resto de casos.
+  snippet: |
+    def bkb_channelbag(action, slot, *, ensure=True):
+        layer = action.layers[0] if len(action.layers) else (action.layers.new("Layer") if ensure else None)
+        if layer is None:
+            return None
+        strip = layer.strips[0] if len(layer.strips) else (layer.strips.new(type='KEYFRAME') if ensure else None)
+        if strip is None:
+            return None
+        return strip.channelbag(slot, ensure=ensure)

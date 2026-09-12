@@ -1,0 +1,192 @@
+# Modelo de datos real de `bpy.types.Mesh`: dominios, atributos con nombre reservado,
+# métodos, y los cambios de versión que rompen scripts de modelado.
+# Verificado contra la referencia RNA y las notas de release oficiales.
+
+meta:
+  pack: MOD
+  verified_on: "2026-09-12"
+  verified_against: ["5.2", "4.5"]
+  sources:
+    - https://docs.blender.org/api/current/bpy.types.Mesh.html
+    - https://docs.blender.org/api/current/bpy.types.MeshEdge.html
+    - https://docs.blender.org/api/current/bpy.types.MeshPolygon.html
+    - https://docs.blender.org/api/current/bpy.types.AttributeGroupMesh.html
+    - https://docs.blender.org/api/current/bpy.types.UVLoopLayers.html
+    - https://docs.blender.org/api/current/bpy.types.MeshUVLoopLayer.html
+    - https://developer.blender.org/docs/release_notes/4.1/python_api/
+    - https://docs.blender.org/manual/en/latest/modeling/meshes/structure.html
+
+# --- dominios y tipos de atributo -------------------------------------------
+attribute_domains:
+  source: https://docs.blender.org/api/current/bpy_types_enum_items/attribute_domain_items.html
+  all: [POINT, EDGE, FACE, CORNER, CURVE, INSTANCE, LAYER]
+  valid_on_mesh: [POINT, EDGE, FACE, CORNER]
+  mapping:
+    POINT: "mesh.vertices  — un elemento por vértice"
+    EDGE: "mesh.edges     — un elemento por arista"
+    FACE: "mesh.polygons  — un elemento por cara"
+    CORNER: "mesh.loops   — un elemento por face corner (loop). len(mesh.loops) == sum(p.loop_total)"
+
+attribute_types:
+  source: https://docs.blender.org/api/current/bpy_types_enum_items/attribute_type_items.html
+  all: [FLOAT, INT, FLOAT_VECTOR, FLOAT_COLOR, BYTE_COLOR, STRING, BOOLEAN,
+        FLOAT2, INT8, INT16_2D, INT32_2D, QUATERNION, FLOAT4X4]
+  value_field_by_type:
+    FLOAT: value
+    INT: value
+    INT8: value
+    BOOLEAN: value
+    FLOAT_VECTOR: vector
+    FLOAT2: vector
+    FLOAT_COLOR: color
+    BYTE_COLOR: color
+    note: >
+      El nombre del campo depende del subtipo de `Attribute` devuelto
+      (`FloatAttribute.data[i].value`, `Float2Attribute.data[i].vector`, ...).
+      Compruébalo con `attr.data[0].bl_rna.properties.keys()` antes de escribir en bucle.
+
+# --- atributos con nombre reservado ----------------------------------------
+# Estos nombres los usa Blender internamente. Crear un atributo propio con estos
+# nombres y otro tipo/dominio corrompe el comportamiento.
+reserved_attributes:
+  position:      {domain: POINT,  type: FLOAT_VECTOR, alias: "mesh.vertices[i].co"}
+  sharp_edge:    {domain: EDGE,   type: BOOLEAN, alias: "mesh.edges[i].use_edge_sharp",
+                  note: "Arista marcada Sharp. Es lo que controla Smooth by Angle y set_sharp_from_angle()."}
+  sharp_face:    {domain: FACE,   type: BOOLEAN,
+                  note: "Cara con shading flat. Es el INVERSO de MeshPolygon.use_smooth. Mesh.shade_smooth() lo elimina."}
+  crease_edge:   {domain: EDGE,   type: FLOAT, ensure: "mesh.edge_creases_ensure()", remove: "mesh.edge_creases_remove()"}
+  crease_vert:   {domain: POINT,  type: FLOAT, ensure: "mesh.vertex_creases_ensure()", remove: "mesh.vertex_creases_remove()"}
+  material_index:{domain: FACE,   type: INT,   alias: "mesh.polygons[i].material_index"}
+  ".select_vert":{domain: POINT,  type: BOOLEAN, alias: "mesh.vertices[i].select"}
+  ".select_edge":{domain: EDGE,   type: BOOLEAN, alias: "mesh.edges[i].select"}
+  ".select_poly":{domain: FACE,   type: BOOLEAN, alias: "mesh.polygons[i].select"}
+  ".sculpt_mask":{domain: POINT,  type: FLOAT,
+                  ensure: "mesh.vertex_paint_mask_ensure()", remove: "mesh.vertex_paint_mask_remove()",
+                  since: "4.1", source: https://developer.blender.org/docs/release_notes/4.1/python_api/}
+  UVMap:         {domain: CORNER, type: FLOAT2,
+                  note: "Nombre POR DEFECTO, no reservado: `UVLoopLayers.new()` usa name='UVMap'. Un mesh puede no tenerlo."}
+  seam:
+    warning: >
+      Los seams NO se exponen como atributo con nombre estable en la referencia RNA de 5.2.
+      Usa la propiedad tipada `MeshEdge.use_seam` (o `BMEdge.seam`). No inventes un nombre
+      de atributo para seams.
+
+# --- elementos tipados ------------------------------------------------------
+typed_elements:
+  MeshVertex:
+    props: [co, normal, index, hide, select, groups, undeformed_co]
+    verified: partial
+  MeshEdge:
+    props: [vertices, key, index, hide, select, is_loose, use_edge_sharp, use_seam]
+    readonly: [index, is_loose, key]
+  MeshPolygon:
+    props: [vertices, index, hide, select, area, center, normal, loop_start, loop_total,
+            material_index, use_smooth, edge_keys, loop_indices]
+    readonly: [index, area, center, normal, loop_total, edge_keys, loop_indices]
+    methods: ["flip()  # invierte el winding de esta cara"]
+  MeshLoopTriangle:
+    note: "Se rellena tras `mesh.calc_loop_triangles()`. Solo lectura, es teselación derivada."
+  MeshUVLoopLayer:
+    props: [name, uv, pin, active, active_render, active_clone]
+    deprecated: [data]
+    deprecated_note: "`layer.data` está marcada Deprecated en RNA: usa `layer.uv`, `layer.pin`."
+    methods: ["pin_ensure()"]
+
+# --- métodos de Mesh --------------------------------------------------------
+mesh_methods:
+  from_pydata:
+    signature: "from_pydata(vertices, edges, faces, shade_flat=True)"
+    note: >
+      Pasar `edges=[]` y dejar que Blender las derive de `faces` es lo habitual, pero
+      hay que llamar a `mesh.update(calc_edges=True)` después. `shade_flat` es un
+      parámetro nuevo respecto a la firma histórica: no lo omitas si necesitas smooth.
+  update:
+    signature: "update(*, calc_edges=False, calc_edges_loose=False)"
+  validate:
+    signature: "validate(*, verbose=False, clean_customdata=True)"
+    returns: "bool — True si HABÍA geometría inválida y la corrigió/eliminó"
+    note: "`clean_customdata` está documentado como Deprecated / sin efecto."
+  validate_material_indices:
+    signature: "validate_material_indices()"
+    returns: "bool — True si corrigió índices de material fuera de rango (los pone a 0)"
+  calc_loop_triangles:
+    signature: "calc_loop_triangles()"
+  calc_smooth_groups:
+    signature: "calc_smooth_groups(*, use_bitflags=False, use_boundary_vertices_for_bitflags=False)"
+  calc_tangents:
+    signature: "calc_tangents(*, uvmap='')"
+    note: "Requiere un UV map. Calcula también custom normals si no existen."
+  free_tangents:
+    signature: "free_tangents()"
+  normals_split_custom_set:
+    signature: "normals_split_custom_set(normals)   # una normal por loop; vector cero = mantener la automática"
+  normals_split_custom_set_from_vertices:
+    signature: "normals_split_custom_set_from_vertices(normals)   # una normal por vértice"
+  set_sharp_from_angle:
+    signature: "set_sharp_from_angle(*, angle=3.14159)"
+    note: "Resetea y rellena `sharp_edge` según el ángulo entre caras vecinas manifold. API de datos, sin operador."
+  split_faces:
+    signature: "split_faces()"
+    destructive: true
+  shade_smooth:
+    signature: "shade_smooth()   # elimina el atributo sharp_face"
+  shade_flat:
+    signature: "shade_flat()"
+  clear_geometry:
+    signature: "clear_geometry()"
+    destructive: true
+  count_selected_items:
+    signature: "count_selected_items()   # -> bpy_prop_array[int] de 3 items (vert, edge, face)"
+  unit_test_compare:
+    signature: "unit_test_compare(*, mesh=None, threshold=7.1526e-06)"
+    returns: "str — descripción del resultado de la comparación"
+    use_when: "Verificación de regresión: comparar el mesh producido con un mesh de referencia."
+
+mesh_readonly_caches:
+  normals_domain: {values: [POINT, FACE, CORNER], note: "Blender elige el dominio; no se asigna."}
+  vertex_normals: "colección readonly"
+  polygon_normals: "colección readonly"
+  corner_normals: "colección readonly; sustituye a calc_normals_split() desde 4.1"
+  has_custom_normals: bool
+  loop_triangles: "válida tras calc_loop_triangles()"
+  loop_triangle_polygons: "índice de cara origen de cada loop triangle"
+
+remesh_on_mesh_data:
+  note: "El panel Remesh de Object Data vive en el Mesh, no en un modificador."
+  props:
+    remesh_mode: {values: [VOXEL, QUAD]}
+    remesh_voxel_size: float
+    remesh_voxel_adaptivity: float
+    use_remesh_fix_poles: bool
+    use_remesh_preserve_volume: bool
+    use_remesh_preserve_attributes: bool
+  operators: ["bpy.ops.object.voxel_remesh()", "bpy.ops.object.quadriflow_remesh(...)"]
+
+# --- rupturas de versión relevantes para modelado --------------------------
+version_breaks:
+  - since: "4.1"
+    removed: [Mesh.use_auto_smooth, Mesh.auto_smooth_angle,
+              Mesh.create_normals_split, Mesh.calc_normals_split, Mesh.free_normals_split]
+    replacement: >
+      El estado base de una malla equivale a Auto Smooth activado con 180°. La nitidez
+      por ángulo pasa a ser el atributo `sharp_edge`, controlado por el modificador
+      "Smooth by Angle" (node group asset de Essentials), por
+      `bpy.ops.object.shade_auto_smooth()`, por `bpy.ops.mesh.set_sharpness_by_angle()`
+      o por `Mesh.set_sharp_from_angle()`. Las normales de corner se leen en
+      `Mesh.corner_normals`.
+    also: "MeshLoop.normal pasa a readonly."
+    sources:
+      - https://developer.blender.org/docs/release_notes/4.1/python_api/
+      - https://developer.blender.org/docs/release_notes/4.1/modeling/
+      - https://docs.blender.org/manual/en/latest/modeling/modifiers/normals/smooth_by_angle.html
+  - since: "5.0"
+    changed: "BooleanModifier.solver: el identificador 'FAST' pasa a 'FLOAT'."
+    branch_check: "bpy.app.version >= (5, 0)"
+    sources:
+      - https://docs.blender.org/api/4.5/bpy.types.BooleanModifier.html
+      - https://docs.blender.org/api/5.2/bpy.types.BooleanModifier.html
+  - since: "5.0"
+    changed: "bpy.ops.uv.unwrap gana el parámetro `use_original_bounds`; no existe en 4.5."
+    sources:
+      - https://docs.blender.org/api/4.5/bpy.ops.uv.html
+      - https://docs.blender.org/api/current/bpy.ops.uv.html

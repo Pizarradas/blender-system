@@ -1,0 +1,1343 @@
+# data/nodes-catalog.yaml
+# Catalogo de nodos de Geometry Nodes verificados uno a uno: bl_idname (registro RNA),
+# nombres de socket (manual oficial) y propiedades Python con sus enums (API oficial).
+#
+# Fuentes:
+#   bl_idname y propiedades -> https://docs.blender.org/api/current/bpy.types.GeometryNode.html
+#                              https://docs.blender.org/api/current/bpy.types.<Clase>.html
+#   nombres de socket       -> https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/<ruta>
+#   enums compartidos       -> ver data/enums-and-sockets.yaml
+#
+# Convenciones de este fichero:
+#   bl_idname     : cadena exacta para `tree.nodes.new(type=<bl_idname>)`.
+#   inputs/outputs: NOMBRE de socket tal como lo muestra el manual. Sirve para
+#                   `node.inputs["Selection"]`. NO es el `identifier` interno.
+#   props         : propiedades Python del nodo (no sockets), con su enum si lo tiene.
+#   version_min   : primera version soportada por este repo en la que la clase esta
+#                   registrada ("4.5" = presente en 4.5 LTS y en 5.2 LTS).
+#   socket_source : "manual" = nombres leidos del manual; "api" = solo propiedades
+#                   verificadas, sockets sin verificar (no los asumas).
+#
+# ADVERTENCIA: los nombres de socket cambian entre versiones con mas frecuencia que
+# los bl_idname (5.2 cambio los identificadores de Compare y Random Value:
+# https://developer.blender.org/docs/release_notes/5.2/python_api/). Resuelve siempre
+# por nombre sobre el nodo ya creado y falla con error explicito si no existe.
+
+meta:
+  pack: GEO
+  verified_on: "2026-09-12"
+  verified_against: ["4.5", "5.2"]
+  docs_current_version: "5.2"
+  socket_lookup_pattern: |
+    def sock(node, name, side="inputs"):
+        coll = node.inputs if side == "inputs" else node.outputs
+        s = coll.get(name)
+        if s is None:
+            raise KeyError(f"{node.bl_idname} has no {side[:-1]} socket {name!r}: "
+                           f"{[x.name for x in coll]}")
+        return s
+
+nodes:
+
+  # ---------------------------------------------------------------- group I/O
+  - name: Group Input
+    bl_idname: NodeGroupInput
+    version_min: "4.5"
+    socket_source: api
+    outputs_note: >
+      Los outputs se generan a partir de node_group.interface (sockets INPUT del grupo)
+      y el ultimo socket es el virtual de extension. No los crees a mano.
+    docs: https://docs.blender.org/api/current/bpy.types.NodeGroupInput.html
+
+  - name: Group Output
+    bl_idname: NodeGroupOutput
+    version_min: "4.5"
+    socket_source: api
+    props:
+      is_active_output: {type: bool}
+    inputs_note: >
+      Espejo de los sockets OUTPUT de node_group.interface. Solo el nodo con
+      is_active_output = True define la salida real del grupo.
+    docs: https://docs.blender.org/api/current/bpy.types.NodeGroupOutput.html
+
+  - name: Group (node group anidado)
+    bl_idname: GeometryNodeGroup
+    version_min: "4.5"
+    socket_source: api
+    props:
+      node_tree: {type: NodeTree}
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeGroup.html
+
+  # ------------------------------------------------------------------- write
+  - name: Set Position
+    bl_idname: GeometryNodeSetPosition
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Selection, Position, Offset]
+    outputs: [Geometry]
+    props: {}
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/write/set_position.html
+
+  - name: Set ID
+    bl_idname: GeometryNodeSetID
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Selection, ID]
+    outputs: [Geometry]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/write/set_id.html
+    authority: experimental        # nombres de socket no releidos socket a socket
+
+  - name: Set Material
+    bl_idname: GeometryNodeSetMaterial
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Material, Selection]
+    outputs: [Geometry]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/material/set_material.html
+
+  - name: Set Material Index
+    bl_idname: GeometryNodeSetMaterialIndex
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/material/set_material_index.html
+
+  - name: Material Index
+    bl_idname: GeometryNodeInputMaterialIndex
+    version_min: "4.5"
+    socket_source: manual
+    inputs: []
+    outputs: [Material Index]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/material/material_index.html
+
+  # -------------------------------------------------------------- attributes
+  - name: Store Named Attribute
+    bl_idname: GeometryNodeStoreNamedAttribute
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Selection, Value, Name]
+    outputs: [Geometry]
+    props:
+      data_type:
+        default: FLOAT
+        enum_ref: attribute_type_items
+      domain:
+        default: POINT
+        enum_ref: attribute_domain_items
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/attribute/store_named_attribute.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeStoreNamedAttribute.html
+
+  - name: Named Attribute
+    bl_idname: GeometryNodeInputNamedAttribute
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Name]
+    outputs: [Attribute, Exists]
+    props:
+      data_type:
+        default: FLOAT
+        enum_ref: attribute_type_items
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/read/named_attribute.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeInputNamedAttribute.html
+
+  - name: Remove Named Attribute
+    bl_idname: GeometryNodeRemoveAttribute
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Name]
+    outputs: [Geometry]
+    note: >
+      El bl_idname NO es GeometryNodeRemoveNamedAttribute. Es GeometryNodeRemoveAttribute
+      aunque el nodo se llame "Remove Named Attribute" en la interfaz.
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/attribute/remove_named_attribute.html
+
+  - name: Rename Attribute
+    bl_idname: GeometryNodeRenameAttribute
+    version_min: "5.0"
+    socket_source: api
+    note: No existe en 4.5. Clase ausente del registro de 4.5.
+    docs: https://developer.blender.org/docs/release_notes/5.2/geometry_nodes/
+
+  - name: Get Attribute Names
+    bl_idname: GeometryNodeGetAttributeNames
+    version_min: "5.2"
+    socket_source: api
+    note: Nuevo en 5.2; devuelve una lista de nombres y admite filtro por domain y data type.
+    docs: https://developer.blender.org/docs/release_notes/5.2/geometry_nodes/
+
+  - name: Capture Attribute
+    bl_idname: GeometryNodeCaptureAttribute
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Selection]     # "Selection" solo desde 5.2
+    outputs: [Geometry]
+    dynamic_items:
+      collection: capture_items
+      note: >
+        Los sockets de valor son dinamicos: se crean anadiendo items a node.capture_items.
+        La API de la coleccion (new/remove) es de tipo NodeGeometryCaptureAttributeItems;
+        active_index y active_item tambien existen.
+    props:
+      domain:
+        default: POINT
+        enum_ref: attribute_domain_items
+    version_notes:
+      "5.2": El socket Selection se anadio en 5.2; en 4.5 no existe.
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/attribute/capture_attribute.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeCaptureAttribute.html
+      - https://developer.blender.org/docs/release_notes/5.2/geometry_nodes/
+
+  - name: Blur Attribute
+    bl_idname: GeometryNodeBlurAttribute
+    version_min: "4.5"
+    socket_source: api
+    props:
+      data_type: {default: FLOAT}
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeBlurAttribute.html
+
+  - name: Transfer Attributes
+    bl_idname: GeometryNodeTransferAttributes
+    version_min: "5.2"
+    socket_source: api
+    note: >
+      Nodo NUEVO de 5.2 (no confundir con el antiguo "Transfer Attribute" retirado en 3.4).
+      En 4.5 no existe: usa Sample Index / Sample Nearest / Sample Nearest Surface.
+    docs: https://developer.blender.org/docs/release_notes/5.2/geometry_nodes/
+
+  # --------------------------------------------------------------- sampling
+  - name: Sample Index
+    bl_idname: GeometryNodeSampleIndex
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Value, Index]
+    outputs: [Value]
+    props:
+      data_type: {default: FLOAT, enum_ref: attribute_type_items}
+      domain: {default: POINT, enum_ref: attribute_domain_items}
+      clamp: {type: bool, default: false}
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/sample/sample_index.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeSampleIndex.html
+
+  - name: Sample Nearest
+    bl_idname: GeometryNodeSampleNearest
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Sample Position]
+    outputs: [Index]
+    props:
+      domain: {default: POINT, enum_ref: attribute_domain_items}
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/sample/sample_nearest.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeSampleNearest.html
+
+  - name: Sample Nearest Surface
+    bl_idname: GeometryNodeSampleNearestSurface
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/mesh/sample/sample_nearest_surface.html
+
+  - name: Raycast
+    bl_idname: GeometryNodeRaycast
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Target Geometry, Attribute, Source Position, Ray Direction, Ray Length]
+    outputs: [Is Hit, Hit Position, Hit Normal, Hit Distance, Attribute]
+    props:
+      data_type: {default: FLOAT, enum_ref: attribute_type_items}
+      mapping: {default: INTERPOLATED, enum: [INTERPOLATED, NEAREST]}
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/sample/raycast.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeRaycast.html
+
+  - name: Geometry Proximity
+    bl_idname: GeometryNodeProximity
+    version_min: "4.5"
+    socket_source: api
+    note: El bl_idname no contiene "Geometry" pese al nombre del nodo.
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeProximity.html
+
+  # ------------------------------------------------------------- instancing
+  - name: Instance on Points
+    bl_idname: GeometryNodeInstanceOnPoints
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Points, Selection, Instance, Pick Instances, Instance Index, Rotation, Scale]
+    outputs: [Instances]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/instances/instance_on_points.html
+
+  - name: Realize Instances
+    bl_idname: GeometryNodeRealizeInstances
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Selection, Realize All, Depth]
+    outputs: [Geometry]
+    props: {}
+    cost: high
+    notes:
+      - "Realize All ignora el valor de Depth."
+      - "Con varias instancias de volumen solo se mueve el primer componente de volumen a la salida."
+      - "Los atributos de la geometria base tienen prioridad sobre los de la instancia."
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/instances/realize_instances.html
+
+  - name: Geometry to Instance
+    bl_idname: GeometryNodeGeometryToInstance
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry]
+    outputs: [Geometry]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/geometry_to_instance.html
+
+  - name: Instances to Points
+    bl_idname: GeometryNodeInstancesToPoints
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/instances/instances_to_points.html
+
+  - name: Rotate Instances
+    bl_idname: GeometryNodeRotateInstances
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/instances/rotate_instances.html
+
+  - name: Scale Instances
+    bl_idname: GeometryNodeScaleInstances
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/instances/scale_instances.html
+
+  - name: Translate Instances
+    bl_idname: GeometryNodeTranslateInstances
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/instances/translate_instances.html
+
+  # ------------------------------------------------------------------ puntos
+  - name: Distribute Points on Faces
+    bl_idname: GeometryNodeDistributePointsOnFaces
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Mesh, Selection, Distance Min, Density Max, Density, Seed]
+    outputs: [Points, Normal, Rotation]
+    props:
+      distribute_method: {default: RANDOM, enum: [RANDOM, POISSON]}
+      use_legacy_normal: {type: bool}
+    notes:
+      - "Distance Min solo tiene efecto con distribute_method = 'POISSON'."
+      - "Seed es un socket, no una propiedad: se fija con node.inputs['Seed'].default_value."
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/point/distribute_points_on_faces.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeDistributePointsOnFaces.html
+
+  - name: Distribute Points in Volume
+    bl_idname: GeometryNodeDistributePointsInVolume
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeDistributePointsInVolume.html
+
+  - name: Distribute Points in Grid
+    bl_idname: GeometryNodeDistributePointsInGrid
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/point/distribute_points_in_grid.html
+
+  - name: Points
+    bl_idname: GeometryNodePoints
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodePoints.html
+
+  - name: Points to Vertices
+    bl_idname: GeometryNodePointsToVertices
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Selection]
+    outputs: [Geometry]
+    props: {}
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/point/points_to_vertices.html
+
+  - name: Points to Curves
+    bl_idname: GeometryNodePointsToCurves
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodePointsToCurves.html
+
+  - name: Mesh to Points
+    bl_idname: GeometryNodeMeshToPoints
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Mesh, Selection, Position, Radius]
+    outputs: [Points]
+    props:
+      mode: {default: VERTICES, enum: [VERTICES, EDGES, FACES, CORNERS]}
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/mesh/operations/mesh_to_points.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeMeshToPoints.html
+
+  # --------------------------------------------------------------- geometria
+  - name: Join Geometry
+    bl_idname: GeometryNodeJoinGeometry
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry]
+    outputs: [Geometry]
+    note: >
+      El socket de entrada es multi-input: acepta varios links. No hay "Geometry_001".
+      Crea un link por cada geometria contra el MISMO socket inputs["Geometry"].
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/join_geometry.html
+
+  - name: Transform Geometry
+    bl_idname: GeometryNodeTransform
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Translation, Rotation, Scale, Transform]
+    outputs: [Geometry]
+    props:
+      mode: {enum: [COMPONENTS, MATRIX], authority: experimental}
+    note: >
+      bl_idname es GeometryNodeTransform, NO GeometryNodeTransformGeometry.
+      Los identificadores del enum de "mode" (Components / Matrix) no se han podido leer
+      literalmente de la API: introspecciona node.bl_rna.properties['mode'].enum_items.
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/operations/transform_geometry.html
+
+  - name: Separate Geometry
+    bl_idname: GeometryNodeSeparateGeometry
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Selection]
+    outputs: [Selection, Inverted]
+    props:
+      domain: {default: POINT, enum_ref: attribute_domain_without_corner_items}
+    note: Los dos outputs se llaman "Selection" e "Inverted", no "Geometry".
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/operations/separate_geometry.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeSeparateGeometry.html
+
+  - name: Delete Geometry
+    bl_idname: GeometryNodeDeleteGeometry
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Selection]
+    outputs: [Geometry]
+    props:
+      domain: {enum_ref: attribute_domain_without_corner_items, authority: experimental}
+      mode: {ui_labels: [All, "Only Edges & Faces", "Only Faces"], authority: experimental}
+    note: >
+      Los identificadores del enum "mode" no estan publicados en la pagina de la clase:
+      introspecciona antes de escribirlos.
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/operations/delete_geometry.html
+
+  - name: Separate Components
+    bl_idname: GeometryNodeSeparateComponents
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeSeparateComponents.html
+
+  - name: Domain Size
+    bl_idname: GeometryNodeAttributeDomainSize
+    version_min: "4.5"
+    socket_source: api
+    props:
+      component: {default: MESH, enum_ref: geometry_component_type_items}
+    note: >
+      Nodo clave para VERIFY: da los recuentos por dominio del componente elegido
+      sin realizar la geometria.
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeAttributeDomainSize.html
+
+  # -------------------------------------------------------------- primitivas
+  - name: Grid
+    bl_idname: GeometryNodeMeshGrid
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Size X, Size Y, Vertices X, Vertices Y]
+    outputs: [Mesh, UV Map]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/mesh/primitives/grid.html
+
+  - name: Cube
+    bl_idname: GeometryNodeMeshCube
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Size, Vertices X, Vertices Y, Vertices Z]
+    outputs: [Mesh, UV Map]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/mesh/primitives/cube.html
+
+  - name: Ico Sphere
+    bl_idname: GeometryNodeMeshIcoSphere
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Radius, Subdivisions]
+    outputs: [Mesh, UV Map]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/mesh/primitives/icosphere.html
+
+  - name: Mesh Line
+    bl_idname: GeometryNodeMeshLine
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/mesh/primitives/mesh_line.html
+
+  - name: Cylinder
+    bl_idname: GeometryNodeMeshCylinder
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/mesh/primitives/cylinder.html
+
+  - name: Cone
+    bl_idname: GeometryNodeMeshCone
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/mesh/primitives/cone.html
+
+  - name: UV Sphere
+    bl_idname: GeometryNodeMeshUVSphere
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/mesh/primitives/uv_sphere.html
+
+  # ------------------------------------------------------------------ curvas
+  - name: Curve to Mesh
+    bl_idname: GeometryNodeCurveToMesh
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Curve, Profile Curve, Scale, Fill Caps]
+    outputs: [Mesh]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/curve/operations/curve_to_mesh.html
+
+  - name: Resample Curve
+    bl_idname: GeometryNodeResampleCurve
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Curve, Selection, Count, Length]
+    outputs: [Curve]
+    props:
+      mode: {ui_labels: [Count, Length, Evaluated], authority: experimental}
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/curve/operations/resample_curve.html
+
+  - name: Curve Line
+    bl_idname: GeometryNodeCurvePrimitiveLine
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/curve/primitives/curve_line.html
+
+  - name: Curve Circle
+    bl_idname: GeometryNodeCurvePrimitiveCircle
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/curve/primitives/curve_circle.html
+
+  - name: Curve Spiral
+    bl_idname: GeometryNodeCurveSpiral
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/curve/primitives/curve_spiral.html
+
+  - name: Mesh to Curve
+    bl_idname: GeometryNodeMeshToCurve
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeMeshToCurve.html
+
+  - name: Curve to Points
+    bl_idname: GeometryNodeCurveToPoints
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeCurveToPoints.html
+
+  - name: Fill Curve
+    bl_idname: GeometryNodeFillCurve
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeFillCurve.html
+
+  # ----------------------------------------------------------------- entrada
+  - name: Position
+    bl_idname: GeometryNodeInputPosition
+    version_min: "4.5"
+    socket_source: manual
+    inputs: []
+    outputs: [Position]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/read/position.html
+
+  - name: Normal
+    bl_idname: GeometryNodeInputNormal
+    version_min: "4.5"
+    socket_source: manual
+    outputs: [Normal]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/read/normal.html
+
+  - name: Index
+    bl_idname: GeometryNodeInputIndex
+    version_min: "4.5"
+    socket_source: manual
+    outputs: [Index]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/read/input_index.html
+
+  - name: ID
+    bl_idname: GeometryNodeInputID
+    version_min: "4.5"
+    socket_source: manual
+    outputs: [ID]
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/read/id.html
+
+  - name: Radius
+    bl_idname: GeometryNodeInputRadius
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/read/radius.html
+
+  - name: Object Info
+    bl_idname: GeometryNodeObjectInfo
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Object, As Instance]
+    outputs: [Transform, Location, Rotation, Scale, Geometry]
+    props:
+      transform_space: {ui_labels: [Original, Relative], authority: experimental}
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/input/scene/object_info.html
+
+  - name: Collection Info
+    bl_idname: GeometryNodeCollectionInfo
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/input/scene/collection_info.html
+
+  - name: Self Object
+    bl_idname: GeometryNodeSelfObject
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/input/scene/self_object.html
+
+  - name: Scene Time
+    bl_idname: GeometryNodeInputSceneTime
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/input/scene/scene_time.html
+
+  - name: Is Viewport
+    bl_idname: GeometryNodeIsViewport
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/input/scene/is_viewport.html
+
+  - name: Material
+    bl_idname: GeometryNodeInputMaterial
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/input/constant/material.html
+
+  # ------------------------------------------------------------- utilidades
+  - name: Switch
+    bl_idname: GeometryNodeSwitch
+    version_min: "4.5"
+    socket_source: api
+    props:
+      input_type: {default: GEOMETRY, enum_ref: node_socket_data_type_items}
+    docs:
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeSwitch.html
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/utilities/switch.html
+
+  - name: Index Switch
+    bl_idname: GeometryNodeIndexSwitch
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Index]        # mas los "Item Inputs" dinamicos
+    outputs: [Output]
+    props:
+      data_type: {default: GEOMETRY, enum_ref: node_socket_data_type_items}
+    dynamic_items:
+      collection: index_switch_items
+      note: >
+        Los sockets de item se corresponden con node.index_switch_items. No asumas
+        cuantos items trae un nodo recien creado: lee len(node.index_switch_items).
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/utilities/index_switch.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeIndexSwitch.html
+
+  - name: Menu Switch
+    bl_idname: GeometryNodeMenuSwitch
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Menu]
+    outputs: [Output]
+    props:
+      data_type: {default: GEOMETRY, enum_ref: node_socket_data_type_items}
+      active_index: {type: int}
+    dynamic_items:
+      collection: enum_items
+      also: enum_definition
+      note: >
+        Las opciones del menu viven en node.enum_definition / node.enum_items.
+        Al exponer un Menu Switch al modifier, el valor se escribe como la CADENA
+        del nombre del item, no como indice.
+    docs:
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/utilities/menu_switch.html
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeMenuSwitch.html
+
+  - name: Viewer
+    bl_idname: GeometryNodeViewer
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Value]
+    outputs: []
+    notes:
+      - "Conecta Geometry ANTES del campo: sin geometria el dominio no se puede resolver."
+      - "Si el dominio no se deduce, cae a Face Corner en mallas y Point en curvas."
+      - "Solo disponible en el contexto Modifier."
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/output/viewer.html
+
+  - name: Bake
+    bl_idname: GeometryNodeBake
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry]
+    outputs: [Geometry]
+    dynamic_items:
+      collection: bake_items
+    note: >
+      Para cada input se anade el mismo output (pass-through). El formato de datos
+      horneado no es un formato de intercambio y no se garantiza entre versiones.
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/geometry/operations/bake.html
+
+  # ------------------------------------------------------------------- zonas
+  - name: Repeat Input
+    bl_idname: GeometryNodeRepeatInput
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Iterations, Geometry]
+    outputs: [Iteration, Geometry]
+    props:
+      paired_output: {readonly: true}
+    methods:
+      pair_with_output: "node_in.pair_with_output(node_out) -> bool"
+    docs:
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeRepeatInput.html
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/utilities/repeat_zone.html
+
+  - name: Repeat Output
+    bl_idname: GeometryNodeRepeatOutput
+    version_min: "4.5"
+    socket_source: api
+    props:
+      repeat_items: {readonly: true}
+      active_index: {type: int}
+      inspection_index: {type: int}
+    note: >
+      Los items del par se definen en el nodo OUTPUT (repeat_items); el nodo INPUT
+      refleja esos items automaticamente al emparejar.
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeRepeatOutput.html
+
+  - name: Simulation Input
+    bl_idname: GeometryNodeSimulationInput
+    version_min: "4.5"
+    socket_source: manual
+    inputs: [Geometry, Skip]
+    outputs: [Delta Time, Geometry]
+    props:
+      paired_output: {readonly: true}
+    methods:
+      pair_with_output: "node_in.pair_with_output(node_out) -> bool"
+    docs:
+      - https://docs.blender.org/api/current/bpy.types.GeometryNodeSimulationInput.html
+      - https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/simulation/simulation_zone.html
+
+  - name: Simulation Output
+    bl_idname: GeometryNodeSimulationOutput
+    version_min: "4.5"
+    socket_source: api
+    props:
+      state_items: {readonly: true}
+      active_index: {type: int}
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeSimulationOutput.html
+
+  - name: For Each Geometry Element Input
+    bl_idname: GeometryNodeForeachGeometryElementInput
+    version_min: "4.5"
+    socket_source: api
+    note: >
+      Zona con nodo par GeometryNodeForeachGeometryElementOutput. Ojo con la
+      ortografia del bl_idname: "Foreach", no "ForEach".
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeForeachGeometryElementInput.html
+
+  - name: For Each Geometry Element Output
+    bl_idname: GeometryNodeForeachGeometryElementOutput
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeForeachGeometryElementOutput.html
+
+  # ------------------------------------------------------- malla: operaciones
+  - name: Subdivision Surface
+    bl_idname: GeometryNodeSubdivisionSurface
+    version_min: "4.5"
+    socket_source: api
+    cost: high
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeSubdivisionSurface.html
+
+  - name: Subdivide Mesh
+    bl_idname: GeometryNodeSubdivideMesh
+    version_min: "4.5"
+    socket_source: api
+    cost: high
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeSubdivideMesh.html
+
+  - name: Extrude Mesh
+    bl_idname: GeometryNodeExtrudeMesh
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeExtrudeMesh.html
+
+  - name: Merge by Distance
+    bl_idname: GeometryNodeMergeByDistance
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeMergeByDistance.html
+
+  - name: Merge Points
+    bl_idname: GeometryNodeMergePoints
+    version_min: "5.2"
+    socket_source: api
+    docs: https://developer.blender.org/docs/release_notes/5.2/geometry_nodes/
+
+  - name: Mesh Boolean
+    bl_idname: GeometryNodeMeshBoolean
+    version_min: "4.5"
+    socket_source: api
+    cost: high
+    docs: https://docs.blender.org/api/current/bpy.types.GeometryNodeMeshBoolean.html
+
+  - name: Set Shade Smooth
+    bl_idname: GeometryNodeSetShadeSmooth
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/mesh/write/set_shade_smooth.html
+
+  # --------------------------------------------------- function nodes comunes
+  - name: Random Value
+    bl_idname: FunctionNodeRandomValue
+    version_min: "4.5"
+    socket_source: api
+    notes:
+      - "5.0 cambio los valores producidos por este nodo: la misma semilla da otro resultado."
+      - "5.2 cambio los identificadores de socket de Random Value y Compare."
+    docs:
+      - https://developer.blender.org/docs/release_notes/5.0/geometry_nodes/
+      - https://developer.blender.org/docs/release_notes/5.2/python_api/
+
+  - name: Compare
+    bl_idname: FunctionNodeCompare
+    version_min: "4.5"
+    socket_source: api
+    note: 5.2 cambio sus identificadores de socket.
+    docs: https://developer.blender.org/docs/release_notes/5.2/python_api/
+
+  - name: Boolean Math
+    bl_idname: FunctionNodeBooleanMath
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.FunctionNodeBooleanMath.html
+
+  - name: Align Rotation to Vector
+    bl_idname: FunctionNodeAlignRotationToVector
+    version_min: "4.5"
+    socket_source: api
+    note: >
+      Coexiste con el heredado FunctionNodeAlignEulerToVector, que sigue registrado en
+      4.5 y 5.2. Para rotaciones nuevas usa el de Rotation.
+    docs: https://docs.blender.org/api/current/bpy.types.FunctionNodeAlignRotationToVector.html
+
+  - name: Math
+    bl_idname: ShaderNodeMath
+    version_min: "4.5"
+    socket_source: api
+    note: >
+      Los nodos de matematicas de Geometry Nodes son ShaderNode*, no GeometryNode*.
+      Sockets por INDICE: inputs[0], inputs[1], inputs[2]; los tres se llaman "Value".
+    docs: https://docs.blender.org/api/current/bpy.types.ShaderNodeMath.html
+
+  - name: Vector Math
+    bl_idname: ShaderNodeVectorMath
+    version_min: "4.5"
+    socket_source: api
+    note: >
+      Igual que Math: varios sockets comparten el nombre "Vector"; resuelve por indice.
+    docs: https://docs.blender.org/api/current/bpy.types.ShaderNodeVectorMath.html
+
+  - name: Map Range
+    bl_idname: ShaderNodeMapRange
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.ShaderNodeMapRange.html
+
+  - name: Mix
+    bl_idname: ShaderNodeMix
+    version_min: "4.5"
+    socket_source: api
+    note: >
+      Tiene sockets homonimos para cada data_type (Float/Vector/Color). Selecciona
+      data_type ANTES de enlazar y despues resuelve por indice.
+    docs: https://docs.blender.org/api/current/bpy.types.ShaderNodeMix.html
+
+  - name: Noise Texture
+    bl_idname: ShaderNodeTexNoise
+    version_min: "4.5"
+    socket_source: api
+    docs: https://docs.blender.org/api/current/bpy.types.ShaderNodeTexNoise.html
+
+# Nodos frecuentemente INVENTADOS por agentes. No existen: no los pases a nodes.new().
+non_existent_do_not_use:
+  GeometryNodeSetPositionNode: GeometryNodeSetPosition
+  GeometryNodeTransformGeometry: GeometryNodeTransform
+  GeometryNodeRemoveNamedAttribute: GeometryNodeRemoveAttribute
+  GeometryNodeInstanceOnPoint: GeometryNodeInstanceOnPoints
+  GeometryNodeRealizeInstance: GeometryNodeRealizeInstances
+  GeometryNodeMath: ShaderNodeMath
+  GeometryNodeVectorMath: ShaderNodeVectorMath
+  GeometryNodeRandomValue: FunctionNodeRandomValue
+  GeometryNodeCompare: FunctionNodeCompare
+  GeometryNodeGroupInput: NodeGroupInput
+  GeometryNodeGroupOutput: NodeGroupOutput
+  GeometryNodeIcoSphere: GeometryNodeMeshIcoSphere
+  GeometryNodeGrid: GeometryNodeMeshGrid
+  GeometryNodeCube: GeometryNodeMeshCube
+  GeometryNodeSampleNearestIndex: GeometryNodeSampleNearest
+  GeometryNodeForEachGeometryElementInput: GeometryNodeForeachGeometryElementInput
+
+# ===========================================================================
+# REGISTRO COMPLETO DE CLASES (antes data/node-bl-idnames.yaml, consolidado aqui
+# para no mantener dos fuentes de verdad).
+#
+# Inventario exhaustivo de los `bl_idname` registrados en cada version, extraido
+# de las listas de subclases de la documentacion oficial:
+#   5.2 -> https://docs.blender.org/api/current/bpy.types.GeometryNode.html
+#          https://docs.blender.org/api/current/bpy.types.FunctionNode.html
+#   4.5 -> https://docs.blender.org/api/4.5/bpy.types.GeometryNode.html
+#          https://docs.blender.org/api/4.5/bpy.types.FunctionNode.html
+#
+# La seccion `nodes:` de arriba documenta SOCKETS y PROPIEDADES de los nodos
+# verificados uno a uno; esta seccion solo responde a "existe este bl_idname?".
+#
+# AVISO DE INTERPRETACION: estas listas son el REGISTRO RNA de cada version, no el
+# menu Add del editor. Que una clase este registrada solo garantiza que
+# nodes.new(idname) no falla por nombre inexistente. Hay nodos registrados pero
+# ocultos detras de un flag experimental de Preferences, con comportamiento no
+# estable (caso observado: clases de closure/bundle y varias de grid ya aparecen en
+# el registro de 4.5 aunque las notas de version las anuncian en 5.0 ->
+# https://developer.blender.org/docs/release_notes/5.0/geometry_nodes/).
+# Regla practica: existencia = estas listas; disponibilidad = probar y verificar.
+# ===========================================================================
+
+registry_counts:
+    geometry_nodes_4_5: 220
+    geometry_nodes_5_2: 271
+    function_nodes_4_5: 47
+    function_nodes_5_2: 55
+
+geometry_nodes_registry:
+  # Presentes en 4.5 LTS y en 5.2 LTS -> version_min "4.5"
+  common_4_5_and_5_2:
+    - GeometryNodeAccumulateField
+    - GeometryNodeAttributeDomainSize
+    - GeometryNodeAttributeStatistic
+    - GeometryNodeBake
+    - GeometryNodeBlurAttribute
+    - GeometryNodeBoundBox
+    - GeometryNodeCameraInfo
+    - GeometryNodeCaptureAttribute
+    - GeometryNodeCollectionInfo
+    - GeometryNodeConvexHull
+    - GeometryNodeCornersOfEdge
+    - GeometryNodeCornersOfFace
+    - GeometryNodeCornersOfVertex
+    - GeometryNodeCurveArc
+    - GeometryNodeCurveEndpointSelection
+    - GeometryNodeCurveHandleTypeSelection
+    - GeometryNodeCurveLength
+    - GeometryNodeCurveOfPoint
+    - GeometryNodeCurvePrimitiveBezierSegment
+    - GeometryNodeCurvePrimitiveCircle
+    - GeometryNodeCurvePrimitiveLine
+    - GeometryNodeCurvePrimitiveQuadrilateral
+    - GeometryNodeCurveQuadraticBezier
+    - GeometryNodeCurveSetHandles
+    - GeometryNodeCurveSpiral
+    - GeometryNodeCurveSplineType
+    - GeometryNodeCurveStar
+    - GeometryNodeCurveToMesh
+    - GeometryNodeCurveToPoints
+    - GeometryNodeCurvesToGreasePencil
+    - GeometryNodeDeformCurvesOnSurface
+    - GeometryNodeDeleteGeometry
+    - GeometryNodeDistributePointsInGrid
+    - GeometryNodeDistributePointsInVolume
+    - GeometryNodeDistributePointsOnFaces
+    - GeometryNodeDualMesh
+    - GeometryNodeDuplicateElements
+    - GeometryNodeEdgePathsToCurves
+    - GeometryNodeEdgePathsToSelection
+    - GeometryNodeEdgesOfCorner
+    - GeometryNodeEdgesOfVertex
+    - GeometryNodeEdgesToFaceGroups
+    - GeometryNodeExtrudeMesh
+    - GeometryNodeFaceOfCorner
+    - GeometryNodeFieldAtIndex
+    - GeometryNodeFieldAverage
+    - GeometryNodeFieldMinAndMax
+    - GeometryNodeFieldOnDomain
+    - GeometryNodeFieldVariance
+    - GeometryNodeFillCurve
+    - GeometryNodeFilletCurve
+    - GeometryNodeFlipFaces
+    - GeometryNodeForeachGeometryElementInput
+    - GeometryNodeForeachGeometryElementOutput
+    - GeometryNodeGeometryToInstance
+    - GeometryNodeGetNamedGrid
+    - GeometryNodeGizmoDial
+    - GeometryNodeGizmoLinear
+    - GeometryNodeGizmoTransform
+    - GeometryNodeGreasePencilToCurves
+    - GeometryNodeGridInfo
+    - GeometryNodeGridToMesh
+    - GeometryNodeGroup
+    - GeometryNodeImageInfo
+    - GeometryNodeImageTexture
+    - GeometryNodeImportCSV
+    - GeometryNodeImportOBJ
+    - GeometryNodeImportPLY
+    - GeometryNodeImportSTL
+    - GeometryNodeImportText
+    - GeometryNodeImportVDB
+    - GeometryNodeIndexOfNearest
+    - GeometryNodeIndexSwitch
+    - GeometryNodeInputActiveCamera
+    - GeometryNodeInputCollection
+    - GeometryNodeInputCurveHandlePositions
+    - GeometryNodeInputCurveTilt
+    - GeometryNodeInputEdgeSmooth
+    - GeometryNodeInputID
+    - GeometryNodeInputImage
+    - GeometryNodeInputIndex
+    - GeometryNodeInputInstanceBounds
+    - GeometryNodeInputInstanceRotation
+    - GeometryNodeInputInstanceScale
+    - GeometryNodeInputMaterial
+    - GeometryNodeInputMaterialIndex
+    - GeometryNodeInputMeshEdgeAngle
+    - GeometryNodeInputMeshEdgeNeighbors
+    - GeometryNodeInputMeshEdgeVertices
+    - GeometryNodeInputMeshFaceArea
+    - GeometryNodeInputMeshFaceIsPlanar
+    - GeometryNodeInputMeshFaceNeighbors
+    - GeometryNodeInputMeshIsland
+    - GeometryNodeInputMeshVertexNeighbors
+    - GeometryNodeInputNamedAttribute
+    - GeometryNodeInputNamedLayerSelection
+    - GeometryNodeInputNormal
+    - GeometryNodeInputObject
+    - GeometryNodeInputPosition
+    - GeometryNodeInputRadius
+    - GeometryNodeInputSceneTime
+    - GeometryNodeInputShadeSmooth
+    - GeometryNodeInputShortestEdgePaths
+    - GeometryNodeInputSplineCyclic
+    - GeometryNodeInputSplineResolution
+    - GeometryNodeInputTangent
+    - GeometryNodeInstanceOnPoints
+    - GeometryNodeInstanceTransform
+    - GeometryNodeInstancesToPoints
+    - GeometryNodeInterpolateCurves
+    - GeometryNodeIsViewport
+    - GeometryNodeJoinGeometry
+    - GeometryNodeMaterialSelection
+    - GeometryNodeMenuSwitch
+    - GeometryNodeMergeByDistance
+    - GeometryNodeMergeLayers
+    - GeometryNodeMeshBoolean
+    - GeometryNodeMeshCircle
+    - GeometryNodeMeshCone
+    - GeometryNodeMeshCube
+    - GeometryNodeMeshCylinder
+    - GeometryNodeMeshFaceSetBoundaries
+    - GeometryNodeMeshGrid
+    - GeometryNodeMeshIcoSphere
+    - GeometryNodeMeshLine
+    - GeometryNodeMeshToCurve
+    - GeometryNodeMeshToDensityGrid
+    - GeometryNodeMeshToPoints
+    - GeometryNodeMeshToSDFGrid
+    - GeometryNodeMeshToVolume
+    - GeometryNodeMeshUVSphere
+    - GeometryNodeObjectInfo
+    - GeometryNodeOffsetCornerInFace
+    - GeometryNodeOffsetPointInCurve
+    - GeometryNodePoints
+    - GeometryNodePointsOfCurve
+    - GeometryNodePointsToCurves
+    - GeometryNodePointsToSDFGrid
+    - GeometryNodePointsToVertices
+    - GeometryNodePointsToVolume
+    - GeometryNodeProximity
+    - GeometryNodeRaycast
+    - GeometryNodeRealizeInstances
+    - GeometryNodeRemoveAttribute
+    - GeometryNodeRepeatInput
+    - GeometryNodeRepeatOutput
+    - GeometryNodeReplaceMaterial
+    - GeometryNodeResampleCurve
+    - GeometryNodeReverseCurve
+    - GeometryNodeRotateInstances
+    - GeometryNodeSDFGridBoolean
+    - GeometryNodeSampleCurve
+    - GeometryNodeSampleGrid
+    - GeometryNodeSampleGridIndex
+    - GeometryNodeSampleIndex
+    - GeometryNodeSampleNearest
+    - GeometryNodeSampleNearestSurface
+    - GeometryNodeSampleUVSurface
+    - GeometryNodeScaleElements
+    - GeometryNodeScaleInstances
+    - GeometryNodeSelfObject
+    - GeometryNodeSeparateComponents
+    - GeometryNodeSeparateGeometry
+    - GeometryNodeSetCurveHandlePositions
+    - GeometryNodeSetCurveNormal
+    - GeometryNodeSetCurveRadius
+    - GeometryNodeSetCurveTilt
+    - GeometryNodeSetGeometryName
+    - GeometryNodeSetGreasePencilColor
+    - GeometryNodeSetGreasePencilDepth
+    - GeometryNodeSetGreasePencilSoftness
+    - GeometryNodeSetID
+    - GeometryNodeSetInstanceTransform
+    - GeometryNodeSetMaterial
+    - GeometryNodeSetMaterialIndex
+    - GeometryNodeSetMeshNormal
+    - GeometryNodeSetPointRadius
+    - GeometryNodeSetPosition
+    - GeometryNodeSetShadeSmooth
+    - GeometryNodeSetSplineCyclic
+    - GeometryNodeSetSplineResolution
+    - GeometryNodeSimulationInput
+    - GeometryNodeSimulationOutput
+    - GeometryNodeSortElements
+    - GeometryNodeSplineLength
+    - GeometryNodeSplineParameter
+    - GeometryNodeSplitEdges
+    - GeometryNodeSplitToInstances
+    - GeometryNodeStoreNamedAttribute
+    - GeometryNodeStoreNamedGrid
+    - GeometryNodeStringJoin
+    - GeometryNodeStringToCurves
+    - GeometryNodeSubdivideCurve
+    - GeometryNodeSubdivideMesh
+    - GeometryNodeSubdivisionSurface
+    - GeometryNodeSwitch
+    - GeometryNodeTool3DCursor
+    - GeometryNodeToolActiveElement
+    - GeometryNodeToolFaceSet
+    - GeometryNodeToolMousePosition
+    - GeometryNodeToolSelection
+    - GeometryNodeToolSetFaceSet
+    - GeometryNodeToolSetSelection
+    - GeometryNodeTransform
+    - GeometryNodeTranslateInstances
+    - GeometryNodeTriangulate
+    - GeometryNodeTrimCurve
+    - GeometryNodeUVPackIslands
+    - GeometryNodeUVUnwrap
+    - GeometryNodeVertexOfCorner
+    - GeometryNodeViewer
+    - GeometryNodeViewportTransform
+    - GeometryNodeVolumeCube
+    - GeometryNodeVolumeToMesh
+    - GeometryNodeWarning
+  # Solo en 5.2 (no existen en 4.5: nodes.new() lanza RuntimeError)
+  added_in_5_x:
+    - GeometryNodeApplySimulatedData
+    - GeometryNodeBoneInfo
+    - GeometryNodeClosureToList
+    - GeometryNodeClosureToListItem
+    - GeometryNodeClosureToListItems
+    - GeometryNodeClusterByConnected
+    - GeometryNodeClusterByDistance
+    - GeometryNodeCollectionChildren
+    - GeometryNodeCubeGridTopology
+    - GeometryNodeFieldToGrid
+    - GeometryNodeFieldToGridItem
+    - GeometryNodeFieldToGridItems
+    - GeometryNodeFieldToList
+    - GeometryNodeFieldToListItem
+    - GeometryNodeFieldToListItems
+    - GeometryNodeFilterList
+    - GeometryNodeGetAttributeNames
+    - GeometryNodeGetGeometryBundle
+    - GeometryNodeGetGeometryComponent
+    - GeometryNodeGridAdvect
+    - GeometryNodeGridClip
+    - GeometryNodeGridCurl
+    - GeometryNodeGridDilateAndErode
+    - GeometryNodeGridDivergence
+    - GeometryNodeGridGradient
+    - GeometryNodeGridLaplacian
+    - GeometryNodeGridMean
+    - GeometryNodeGridMedian
+    - GeometryNodeGridPrune
+    - GeometryNodeGridToPoints
+    - GeometryNodeGridVoxelize
+    - GeometryNodeInputFont
+    - GeometryNodeInputInstanceReference
+    - GeometryNodeInputVoxelIndex
+    - GeometryNodeListGetItem
+    - GeometryNodeListLength
+    - GeometryNodeMergePoints
+    - GeometryNodeMeshBevel
+    - GeometryNodeRenameAttribute
+    - GeometryNodeSDFGridFillet
+    - GeometryNodeSDFGridLaplacian
+    - GeometryNodeSDFGridMean
+    - GeometryNodeSDFGridMeanCurvature
+    - GeometryNodeSDFGridMedian
+    - GeometryNodeSDFGridOffset
+    - GeometryNodeSampleSoundFrequencies
+    - GeometryNodeSetGeometryBundle
+    - GeometryNodeSetGridBackground
+    - GeometryNodeSetGridTransform
+    - GeometryNodeSetNURBSOrder
+    - GeometryNodeSetNURBSWeight
+    - GeometryNodeSortList
+    - GeometryNodeTagFilter
+    - GeometryNodeTransferAttributes
+    - GeometryNodeUVTangent
+    - GeometryNodeXPBDSolver
+  # Presentes en el registro de 4.5 y ausentes del de 5.2. Todos ellos se
+  # RENOMBRARON quitando el prefijo GeometryNode (ver renamed_in_5_x).
+  removed_after_4_5:
+    - GeometryNodeClosureInput
+    - GeometryNodeClosureOutput
+    - GeometryNodeCombineBundle
+    - GeometryNodeEvaluateClosure
+    - GeometryNodeSeparateBundle
+
+function_nodes:
+  common_4_5_and_5_2:
+    - FunctionNodeAlignEulerToVector
+    - FunctionNodeAlignRotationToVector
+    - FunctionNodeAxesToRotation
+    - FunctionNodeAxisAngleToRotation
+    - FunctionNodeBitMath
+    - FunctionNodeBooleanMath
+    - FunctionNodeCombineColor
+    - FunctionNodeCombineMatrix
+    - FunctionNodeCombineTransform
+    - FunctionNodeCompare
+    - FunctionNodeEulerToRotation
+    - FunctionNodeFindInString
+    - FunctionNodeFloatToInt
+    - FunctionNodeFormatString
+    - FunctionNodeHashValue
+    - FunctionNodeInputBool
+    - FunctionNodeInputColor
+    - FunctionNodeInputInt
+    - FunctionNodeInputRotation
+    - FunctionNodeInputSpecialCharacters
+    - FunctionNodeInputString
+    - FunctionNodeInputVector
+    - FunctionNodeIntegerMath
+    - FunctionNodeInvertMatrix
+    - FunctionNodeInvertRotation
+    - FunctionNodeMatchString
+    - FunctionNodeMatrixDeterminant
+    - FunctionNodeMatrixMultiply
+    - FunctionNodeProjectPoint
+    - FunctionNodeQuaternionToRotation
+    - FunctionNodeRandomValue
+    - FunctionNodeReplaceString
+    - FunctionNodeRotateEuler
+    - FunctionNodeRotateRotation
+    - FunctionNodeRotateVector
+    - FunctionNodeRotationToAxisAngle
+    - FunctionNodeRotationToEuler
+    - FunctionNodeRotationToQuaternion
+    - FunctionNodeSeparateColor
+    - FunctionNodeSeparateMatrix
+    - FunctionNodeSeparateTransform
+    - FunctionNodeSliceString
+    - FunctionNodeStringLength
+    - FunctionNodeTransformDirection
+    - FunctionNodeTransformPoint
+    - FunctionNodeTransposeMatrix
+    - FunctionNodeValueToString
+  added_in_5_x:
+    - FunctionNodeInputIntVector
+    - FunctionNodeInputMenu
+    - FunctionNodeMatrixSVD
+    - FunctionNodeReverseString
+    - FunctionNodeSetStringCase
+    - FunctionNodeSplitString
+    - FunctionNodeStringToValue
+    - FunctionNodeTrimString
+  removed_after_4_5: []
+
+# Renombrados entre 4.5 y 5.2. Comprobado contra el indice de clases de 5.2
+# (https://docs.blender.org/api/current/bpy.types.html): las clases nuevas existen
+# con prefijo `Node`, las viejas ya no existen.
+renamed_in_5_x:
+  GeometryNodeClosureInput: NodeClosureInput
+  GeometryNodeClosureOutput: NodeClosureOutput
+  GeometryNodeEvaluateClosure: NodeEvaluateClosure
+  GeometryNodeCombineBundle: NodeCombineBundle
+  GeometryNodeSeparateBundle: NodeSeparateBundle
+
+# Clases de bundle/closure solo presentes en 5.2 y sin equivalente en 4.5:
+bundle_closure_5_2_only:
+  - NodeJoinBundle
+  - NodeGetBundleItem
+  - NodeStoreBundleItem
+  - NodeGetNestedBundlePaths
+  - GeometryNodeGetGeometryBundle
+  - GeometryNodeSetGeometryBundle
+  - GeometryNodeClosureToList
+
+# AVISO DE INTERPRETACION (importante):
+# Estas listas son el REGISTRO RNA de cada version, no el menu Add del editor.
+# Que una clase este registrada solo garantiza que `nodes.new(idname)` no lanza
+# RuntimeError por nombre inexistente. Algunos nodos estan registrados pero
+# ocultos detras de un flag experimental en Preferences y su comportamiento no
+# es estable (caso observado: las clases de closure/bundle y varias de grid ya
+# aparecen en el registro de 4.5 aunque las notas de version las anuncian en 5.0
+# -> https://developer.blender.org/docs/release_notes/5.0/geometry_nodes/).
+# Regla practica: existencia = esta lista; disponibilidad = probar y verificar.
+
+# Nodos que NO llevan prefijo GeometryNode/FunctionNode y que aun asi se usan
+# dentro de un GeometryNodeTree (verificados en 5.2 y 4.5):
+shared_nodes:
+  - NodeGroupInput          # bpy.types.NodeGroupInput
+  - NodeGroupOutput         # bpy.types.NodeGroupOutput
+  - NodeFrame
+  - NodeReroute
+  - ShaderNodeMath
+  - ShaderNodeVectorMath
+  - ShaderNodeMapRange
+  - ShaderNodeMix
+  - ShaderNodeClamp
+  - ShaderNodeFloatCurve
+  - ShaderNodeValToRGB
+  - ShaderNodeSeparateXYZ
+  - ShaderNodeCombineXYZ
+  - ShaderNodeValue
+  - ShaderNodeRGB
+  - ShaderNodeTexNoise
+  - ShaderNodeTexVoronoi
+  - ShaderNodeTexWhiteNoise
+  - ShaderNodeTexGradient
+  - ShaderNodeTexMagic
+  - ShaderNodeTexWave
+  - ShaderNodeTexChecker
+  - ShaderNodeTexBrick
+  - ShaderNodeTexImage
+  - ShaderNodeBlackbody
+shared_nodes_authority: experimental
+shared_nodes_note: >
+  La lista shared_nodes se ha comprobado contra bpy.types.ShaderNode / bpy.types.NodeInternal,
+  no contra el add-menu de Geometry Nodes. Que la clase exista no garantiza que el nodo este
+  disponible en un GeometryNodeTree en esa version: compruebalo con
+  `node = tree.nodes.new(idname)` dentro de try/except y revisa `tree.nodes` despues.

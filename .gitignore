@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+*.blend1
+*.blend2
+*__bkb_*.blend
+/tmp/

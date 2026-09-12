@@ -1,0 +1,401 @@
+# Catálogo de modificadores de mesh relevantes para el pack MOD.
+# Todas las propiedades y enums transcritos de la referencia RNA oficial.
+# Fuente por modificador en `source:`. Fecha de verificación en `verified_on`.
+#
+# Uso previsto desde código:
+#   import yaml, pathlib
+#   cat = yaml.safe_load(pathlib.Path("packs/10-modeling/data/mesh-modifiers.yaml").read_text())
+#   spec = cat["modifiers"]["BEVEL"]
+#   assert set(spec["enums"]["limit_method"]) >= {"ANGLE", "WEIGHT"}
+
+meta:
+  pack: MOD
+  verified_on: "2026-09-12"
+  verified_against: ["5.2", "4.5"]
+  api_docs_current_resolves_to: "5.2"   # docs.blender.org/api/current == 5.2 el 2026-09-12
+  notes: >
+    `type` es el identificador que se pasa a `Object.modifiers.new(name, type)`.
+    `rna_type` es la clase `bpy.types.*` del modificador resultante.
+    Los enums se listan completos; si un enum no aparece aquí es porque la página RNA
+    lo delega a una página de `bpy_types_enum_items/` y está recogido en `shared_enums`.
+
+# Enums compartidos que varias páginas RNA referencian por nombre en lugar de enumerar.
+shared_enums:
+  subdivision_uv_smooth_items:
+    source: https://docs.blender.org/api/current/bpy_types_enum_items/subdivision_uv_smooth_items.html
+    values: [NONE, PRESERVE_CORNERS, PRESERVE_CORNERS_AND_JUNCTIONS,
+             PRESERVE_CORNERS_JUNCTIONS_AND_CONCAVE, PRESERVE_BOUNDARIES, SMOOTH_ALL]
+  subdivision_boundary_smooth_items:
+    source: https://docs.blender.org/api/current/bpy_types_enum_items/subdivision_boundary_smooth_items.html
+    values: [PRESERVE_CORNERS, ALL]
+  modifier_triangulate_quad_method_items:
+    source: https://docs.blender.org/api/current/bpy_types_enum_items/modifier_triangulate_quad_method_items.html
+    values: [BEAUTY, FIXED, FIXED_ALTERNATE, SHORTEST_DIAGONAL, LONGEST_DIAGONAL]
+  modifier_triangulate_ngon_method_items:
+    source: https://docs.blender.org/api/current/bpy_types_enum_items/modifier_triangulate_ngon_method_items.html
+    values: [BEAUTY, CLIP]
+  shrinkwrap_type_items:
+    source: https://docs.blender.org/api/current/bpy_types_enum_items/shrinkwrap_type_items.html
+    values: [NEAREST_SURFACEPOINT, PROJECT, NEAREST_VERTEX, TARGET_PROJECT]
+  modifier_shrinkwrap_mode_items:
+    source: https://docs.blender.org/api/current/bpy_types_enum_items/modifier_shrinkwrap_mode_items.html
+    values: [ON_SURFACE, INSIDE, OUTSIDE, OUTSIDE_SURFACE, ABOVE_SURFACE]
+  shrinkwrap_face_cull_items:
+    source: https://docs.blender.org/api/current/bpy_types_enum_items/shrinkwrap_face_cull_items.html
+    values: [OFF, FRONT, BACK]
+  mesh_delimit_mode_items:
+    source: https://docs.blender.org/api/current/bpy_types_enum_items/mesh_delimit_mode_items.html
+    values: [NORMAL, MATERIAL, SEAM, SHARP, UV]
+
+modifiers:
+
+  BEVEL:
+    rna_type: BevelModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.BevelModifier.html
+    topology_changing: true
+    key_props:
+      width: {type: float, default: 0.1}
+      width_pct: {type: float, default: 0.1}
+      segments: {type: int, range: [1, 1000], default: 1}
+      profile: {type: float, range: [0, 1], default: 0.5}
+      angle_limit: {type: float, range: [0, 3.14159], default: 0.523599, unit: radians}
+      spread: {type: float, default: 0.1}
+      material: {type: int, range: [-1, 32767], default: -1}
+      harden_normals: {type: bool, default: false}
+      loop_slide: {type: bool, default: true}
+      mark_seam: {type: bool, default: false}
+      mark_sharp: {type: bool, default: false}
+      use_clamp_overlap: {type: bool, default: true}
+      vertex_group: {type: str, default: ""}
+      invert_vertex_group: {type: bool, default: false}
+      edge_weight: {type: str, default: ""}
+      vertex_weight: {type: str, default: ""}
+      custom_profile: {type: CurveProfile, readonly: true}
+    enums:
+      affect: [VERTICES, EDGES]                       # default EDGES
+      limit_method: [NONE, ANGLE, WEIGHT, VGROUP]     # default ANGLE
+      offset_type: [OFFSET, WIDTH, DEPTH, PERCENT, ABSOLUTE]   # default OFFSET
+      profile_type: [SUPERELLIPSE, CUSTOM]            # default SUPERELLIPSE
+      miter_outer: [MITER_SHARP, MITER_PATCH, MITER_ARC]  # default MITER_SHARP
+      miter_inner: [MITER_SHARP, MITER_ARC]           # default MITER_SHARP
+      vmesh_method: [ADJ, CUTOFF]                     # default ADJ
+      face_strength_mode: [FSTR_NONE, FSTR_NEW, FSTR_AFFECTED, FSTR_ALL]  # default FSTR_NONE
+    gotchas:
+      - "`width` solo se interpreta como anchura literal si `offset_type == 'WIDTH'`; con el default `OFFSET` es desplazamiento."
+      - "`limit_method == 'WEIGHT'` lee el atributo nombrado en `edge_weight` / `vertex_weight`, no un campo numérico."
+      - "`use_clamp_overlap` activo hace que el resultado deje de ser lineal respecto a `width`: no lo uses para medir."
+
+  BOOLEAN:
+    rna_type: BooleanModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.BooleanModifier.html
+    topology_changing: true
+    key_props:
+      object: {type: Object}
+      collection: {type: Collection}
+      double_threshold: {type: float, range: [0, 1], default: 1.0e-06}
+      use_self: {type: bool, default: false}
+      use_hole_tolerant: {type: bool, default: false}
+    enums:
+      operation: [INTERSECT, UNION, DIFFERENCE]   # default DIFFERENCE
+      operand_type: [OBJECT, COLLECTION]          # default OBJECT
+      material_mode: [INDEX, TRANSFER]            # default INDEX
+      debug_options: [SEPARATE, NO_DISSOLVE, NO_CONNECT_REGIONS]  # enum set, default {}
+    version_branches:
+      solver:
+        "5.0+":
+          values: [FLOAT, EXACT, MANIFOLD]
+          default: EXACT
+          source: https://docs.blender.org/api/5.2/bpy.types.BooleanModifier.html
+        "4.5":
+          values: [FAST, EXACT, MANIFOLD]
+          default: EXACT
+          source: https://docs.blender.org/api/4.5/bpy.types.BooleanModifier.html
+          note: "El identificador se llama FAST pero su etiqueta de UI ya era 'Float'."
+    gotchas:
+      - "`solver == 'MANIFOLD'` NO funciona sobre mallas no-manifold; el manual lo dice de forma explícita."
+      - "Escribir `solver = 'FAST'` en 5.x levanta TypeError; escribir `'FLOAT'` en 4.5 también. Ramifica por `bpy.app.version`."
+      - "`operand_type = 'COLLECTION'` ignora `object` y usa `collection`; dejar el otro asignado no da error pero confunde la auditoría."
+
+  SOLIDIFY:
+    rna_type: SolidifyModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.SolidifyModifier.html
+    topology_changing: true
+    key_props:
+      thickness: {type: float, default: 0.01}
+      offset: {type: float, default: -1.0}
+      thickness_clamp: {type: float, range: [0, 100], default: 0.0}
+      use_even_offset: {type: bool, default: false}
+      use_rim: {type: bool, default: true}
+      use_rim_only: {type: bool, default: false}
+      use_flip_normals: {type: bool, default: false}
+      use_quality_normals: {type: bool, default: false}
+      use_flat_faces: {type: bool, default: false}
+      use_thickness_angle_clamp: {type: bool, default: false}
+      bevel_convex: {type: float, range: [-1, 1], default: 0.0}
+      material_offset: {type: int, default: 0}
+      material_offset_rim: {type: int, default: 0}
+      nonmanifold_merge_threshold: {type: float, range: [0, 1], default: 0.0001}
+      edge_crease_inner: {type: float, range: [0, 1], default: 0.0}
+      edge_crease_outer: {type: float, range: [0, 1], default: 0.0}
+      edge_crease_rim: {type: float, range: [0, 1], default: 0.0}
+      vertex_group: {type: str, default: ""}
+      shell_vertex_group: {type: str, default: ""}
+      rim_vertex_group: {type: str, default: ""}
+      thickness_vertex_group: {type: float, range: [0, 1], default: 0.0}
+    enums:
+      solidify_mode: [EXTRUDE, NON_MANIFOLD]                  # default EXTRUDE
+      nonmanifold_thickness_mode: [FIXED, EVEN, CONSTRAINTS]  # default CONSTRAINTS
+      nonmanifold_boundary_mode: [NONE, ROUND, FLAT]          # default NONE
+    gotchas:
+      - "`offset` por defecto es -1.0: el grosor crece hacia dentro, no simétrico. Para simétrico pon `offset = 0.0`."
+      - "Las propiedades `nonmanifold_*` solo tienen efecto si `solidify_mode == 'NON_MANIFOLD'`."
+
+  ARRAY:
+    rna_type: ArrayModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.ArrayModifier.html
+    topology_changing: true
+    key_props:
+      count: {type: int, range: [1, .inf], default: 2}
+      fit_length: {type: float, default: 0.0}
+      curve: {type: Object}
+      offset_object: {type: Object}
+      start_cap: {type: Object}
+      end_cap: {type: Object}
+      relative_offset_displace: {type: float3, default: [1.0, 0.0, 0.0]}
+      constant_offset_displace: {type: float3, default: [1.0, 0.0, 0.0]}
+      use_relative_offset: {type: bool, default: true}
+      use_constant_offset: {type: bool, default: false}
+      use_object_offset: {type: bool, default: false}
+      use_merge_vertices: {type: bool, default: false}
+      use_merge_vertices_cap: {type: bool, default: false}
+      merge_threshold: {type: float, default: 0.01}
+      offset_u: {type: float, range: [-1, 1], default: 0.0}
+      offset_v: {type: float, range: [-1, 1], default: 0.0}
+    enums:
+      fit_type: [FIXED_COUNT, FIT_LENGTH, FIT_CURVE]   # default FIXED_COUNT
+    gotchas:
+      - "`use_relative_offset` está activo por defecto: si además activas `use_constant_offset` se suman los dos desplazamientos."
+      - "`count` solo se respeta con `fit_type == 'FIXED_COUNT'`; con FIT_LENGTH manda `fit_length`."
+
+  MIRROR:
+    rna_type: MirrorModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.MirrorModifier.html
+    topology_changing: true
+    key_props:
+      use_axis: {type: bool3, default: [false, false, false]}
+      use_bisect_axis: {type: bool3, default: [false, false, false]}
+      use_bisect_flip_axis: {type: bool3, default: [false, false, false]}
+      mirror_object: {type: Object}
+      use_clip: {type: bool, default: false}
+      use_mirror_merge: {type: bool, default: true}
+      merge_threshold: {type: float, default: 0.001}
+      bisect_threshold: {type: float, default: 0.001}
+      use_mirror_u: {type: bool, default: false}
+      use_mirror_v: {type: bool, default: false}
+      use_mirror_udim: {type: bool, default: false}
+      use_mirror_vertex_groups: {type: bool, default: true}
+      mirror_offset_u: {type: float, range: [-1, 1], default: 0.0}
+      mirror_offset_v: {type: float, range: [-1, 1], default: 0.0}
+      offset_u: {type: float, range: [-10000, 10000], default: 0.0}
+      offset_v: {type: float, range: [-10000, 10000], default: 0.0}
+    enums: {}
+    gotchas:
+      - "`use_axis` es un array de 3 booleanos, NO un enum 'X'. `mod.use_axis[0] = True` para X."
+      - "El default de `use_axis` documentado en RNA es (False, False, False): no asumas que X viene activado desde la API."
+
+  SUBSURF:
+    rna_type: SubsurfModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.SubsurfModifier.html
+    topology_changing: true
+    cost: "≈ x4 caras por nivel"
+    key_props:
+      levels: {type: int, range: [0, 11], default: 1}
+      render_levels: {type: int, range: [0, 11], default: 2}
+      quality: {type: int, range: [1, 10], default: 3}
+      use_limit_surface: {type: bool, default: true}
+      use_creases: {type: bool, default: true}
+      use_custom_normals: {type: bool, default: false}
+      show_only_control_edges: {type: bool, default: true}
+    enums:
+      subdivision_type: [CATMULL_CLARK, SIMPLE]                        # default CATMULL_CLARK
+      uv_smooth: {ref: subdivision_uv_smooth_items}                    # default PRESERVE_BOUNDARIES
+      boundary_smooth: {ref: subdivision_boundary_smooth_items}        # default ALL
+    gotchas:
+      - "`levels` afecta al viewport y `render_levels` al render: cambiar solo uno da resultados distintos entre ambos."
+      - "`use_creases` lee el atributo `crease_edge`; sin ese atributo el flag no hace nada."
+
+  MULTIRES:
+    rna_type: MultiresModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.MultiresModifier.html
+    topology_changing: true
+    key_props:
+      levels: {type: int, range: [0, 255], default: 0}
+      render_levels: {type: int, range: [0, 255], default: 0}
+      sculpt_levels: {type: int, range: [0, 255], default: 0}
+      total_levels: {type: int, readonly: true}
+      quality: {type: int, range: [1, 10], default: 4}
+      use_creases: {type: bool, default: true}
+      use_custom_normals: {type: bool, default: false}
+      use_sculpt_base_mesh: {type: bool, default: false}
+      show_only_control_edges: {type: bool, default: true}
+      is_external: {type: bool, readonly: true}
+      filepath: {type: str, default: ""}
+    enums:
+      uv_smooth: {ref: subdivision_uv_smooth_items}
+      boundary_smooth: {ref: subdivision_boundary_smooth_items}
+    gotchas:
+      - "Los niveles no se añaden por API de datos: `total_levels` es readonly. Se sube con `bpy.ops.object.multires_subdivide(modifier=..., mode=...)`."
+      - "El manual advierte de que Remesh no funciona sobre objetos con Multires."
+
+  REMESH:
+    rna_type: RemeshModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.RemeshModifier.html
+    topology_changing: true
+    key_props:
+      voxel_size: {type: float, default: 0.1}
+      adaptivity: {type: float, default: 0.0}
+      octree_depth: {type: int, range: [1, 24], default: 4}
+      scale: {type: float, range: [0, 0.99], default: 0.9}
+      sharpness: {type: float, default: 1.0}
+      threshold: {type: float, range: [0, 1], default: 1.0}
+      use_remove_disconnected: {type: bool, default: true}
+      use_smooth_shade: {type: bool, default: false}
+    enums:
+      mode: [BLOCKS, SMOOTH, SHARP, VOXEL]   # default VOXEL
+    gotchas:
+      - "`voxel_size` solo aplica con `mode == 'VOXEL'`; con BLOCKS/SMOOTH/SHARP manda `octree_depth`."
+      - "El coste crece con el cubo de 1/voxel_size. Estima antes (ver GOV-005)."
+
+  DECIMATE:
+    rna_type: DecimateModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.DecimateModifier.html
+    topology_changing: true
+    key_props:
+      ratio: {type: float, range: [0, 1], default: 1.0}
+      iterations: {type: int, range: [0, 32767], default: 0}
+      angle_limit: {type: float, range: [0, 3.14159], default: 0.0872665, unit: radians}
+      use_collapse_triangulate: {type: bool, default: false}
+      use_dissolve_boundaries: {type: bool, default: false}
+      use_symmetry: {type: bool, default: false}
+      vertex_group: {type: str, default: ""}
+      vertex_group_factor: {type: float, range: [0, 1000], default: 1.0}
+      invert_vertex_group: {type: bool, default: false}
+      face_count: {type: int, readonly: true}
+    enums:
+      decimate_type: [COLLAPSE, UNSUBDIV, DISSOLVE]     # default COLLAPSE
+      delimit: {ref: mesh_delimit_mode_items}           # enum set, default {'NORMAL'}
+      symmetry_axis: {ref: axis_xyz_items, note: "página RNA delega el enum; usar introspección"}
+    gotchas:
+      - "`ratio` solo aplica con `decimate_type == 'COLLAPSE'`; `iterations` con UNSUBDIV; `angle_limit` con DISSOLVE."
+      - "`face_count` es readonly y solo tiene valor en el objeto evaluado."
+      - "COLLAPSE produce tris: destruye edge flow. No es una herramienta de retopología."
+
+  WELD:
+    rna_type: WeldModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.WeldModifier.html
+    topology_changing: true
+    key_props:
+      merge_threshold: {type: float, default: 0.001}
+      loose_edges: {type: bool, default: false}
+      vertex_group: {type: str, default: ""}
+      invert_vertex_group: {type: bool, default: false}
+    enums:
+      mode: [ALL, CONNECTED]   # default ALL
+    gotchas:
+      - "`mode == 'ALL'` suelda vértices sin conexión topológica: puede cerrar huecos que querías conservar."
+
+  TRIANGULATE:
+    rna_type: TriangulateModifier
+    category: generate
+    source: https://docs.blender.org/api/current/bpy.types.TriangulateModifier.html
+    topology_changing: true
+    key_props:
+      min_vertices: {type: int, range: [4, .inf], default: 4}
+      keep_custom_normals: {type: bool, default: false}
+    enums:
+      quad_method: {ref: modifier_triangulate_quad_method_items}   # default SHORTEST_DIAGONAL
+      ngon_method: {ref: modifier_triangulate_ngon_method_items}   # default BEAUTY
+    gotchas:
+      - "Los identificadores del enum NO coinciden con los de `bmesh.ops.triangulate`. Ver `bmesh-ops.yaml`."
+      - "`min_vertices = 5` deja los quads intactos y triangula solo n-gons."
+
+  SHRINKWRAP:
+    rna_type: ShrinkwrapModifier
+    category: deform
+    source: https://docs.blender.org/api/current/bpy.types.ShrinkwrapModifier.html
+    topology_changing: false
+    key_props:
+      target: {type: Object, required: true}
+      auxiliary_target: {type: Object}
+      offset: {type: float, default: 0.0}
+      project_limit: {type: float, default: 0.0}
+      subsurf_levels: {type: int, range: [0, 6], default: 0}
+      use_project_x: {type: bool, default: false}
+      use_project_y: {type: bool, default: false}
+      use_project_z: {type: bool, default: false}
+      use_negative_direction: {type: bool, default: false}
+      use_positive_direction: {type: bool, default: true}
+      use_invert_cull: {type: bool, default: false}
+      vertex_group: {type: str, default: ""}
+      invert_vertex_group: {type: bool, default: false}
+    enums:
+      wrap_method: {ref: shrinkwrap_type_items}          # default NEAREST_SURFACEPOINT
+      wrap_mode: {ref: modifier_shrinkwrap_mode_items}   # default ON_SURFACE
+      cull_face: {ref: shrinkwrap_face_cull_items}       # default OFF
+    gotchas:
+      - "Sin `target` asignado el modificador se evalúa como no-op silencioso: no hay excepción."
+      - "`use_project_*` y `project_limit` solo aplican con `wrap_method == 'PROJECT'`."
+
+  DISPLACE:
+    rna_type: DisplaceModifier
+    category: deform
+    source: https://docs.blender.org/api/current/bpy.types.DisplaceModifier.html
+    topology_changing: false
+    key_props:
+      texture: {type: Texture}
+      texture_coords_object: {type: Object}
+      texture_coords_bone: {type: str, default: ""}
+      uv_layer: {type: str, default: ""}
+      mid_level: {type: float, default: 0.5}
+      strength: {type: float, default: 1.0}
+      vertex_group: {type: str, default: ""}
+      invert_vertex_group: {type: bool, default: false}
+    enums:
+      direction: [X, Y, Z, NORMAL, CUSTOM_NORMAL, RGB_TO_XYZ]   # default NORMAL
+      space: [LOCAL, GLOBAL]                                    # default LOCAL
+      texture_coords: [LOCAL, GLOBAL, OBJECT, UV]               # default LOCAL
+    gotchas:
+      - "Displace no añade geometría: sin densidad suficiente en la malla base el desplazamiento no se ve."
+      - "`mid_level = 0.5` significa que una textura de valor 0.5 no desplaza nada; con textura negra se desplaza -0.5*strength."
+      - "`texture_coords == 'UV'` requiere que `uv_layer` nombre un UV map existente."
+
+# Órdenes de stack recomendados. El stack se evalúa de arriba (índice 0) hacia abajo.
+# Fuente conceptual: https://docs.blender.org/manual/en/latest/modeling/modifiers/introduction.html
+stack_orders:
+  hard_surface_panel:
+    order: [MIRROR, ARRAY, BOOLEAN, BEVEL, WELD, SUBSURF, TRIANGULATE]
+    rationale: >
+      Los booleanos deben ver geometría sin biselar (el bisel introduce caras casi coplanares
+      que degradan el solver). Bevel después de Boolean. Triangulate siempre último y solo
+      si el destino lo exige.
+  sheet_metal:
+    order: [MIRROR, SOLIDIFY, BEVEL, WELD]
+    rationale: "Solidify antes de Bevel para que el bisel también afecte al rim generado."
+  sculpt_to_game_asset:
+    order: [REMESH, SHRINKWRAP, DECIMATE, TRIANGULATE]
+    rationale: "Remesh da topología uniforme, Shrinkwrap la reproyecta al original, Decimate ajusta presupuesto."
+  antipatterns:
+    - "BEVEL antes de BOOLEAN: el solver ve caras casi coplanares y produce artefactos."
+    - "SUBSURF antes de BOOLEAN: multiplica el coste del solver por ~4 por nivel sin beneficio."
+    - "TRIANGULATE en cualquier posición que no sea la última: rompe el edge flow para todo lo posterior."
+    - "DECIMATE antes de SHRINKWRAP: reproyectas geometría ya degradada."

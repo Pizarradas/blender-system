@@ -1,0 +1,229 @@
+# Subconjunto de `bmesh.ops` que un agente de modelado usa de verdad, con firma literal.
+# Fuente única: https://docs.blender.org/api/current/bmesh.ops.html  (== 5.2 el 2026-09-12)
+# El módulo expone 83 operaciones; aquí solo las verificadas y con criterio de uso.
+
+meta:
+  pack: MOD
+  verified_on: "2026-09-12"
+  verified_against: ["5.2"]
+  source: https://docs.blender.org/api/current/bmesh.ops.html
+  total_ops_in_module: 83
+  calling_convention: >
+    Todas reciben `bm` como primer argumento posicional y el resto por nombre.
+    Las que devuelven algo devuelven `dict[str, Any]` con claves documentadas
+    (p. ej. `{"geom": [...]}`), NO una lista.
+
+# Regla dura: los enums de bmesh.ops NO son los mismos que los del modificador equivalente.
+enum_divergences:
+  triangulate:
+    bmesh_ops:
+      quad_method: [BEAUTY, FIXED, ALTERNATE, SHORT_EDGE, LONG_EDGE]
+      ngon_method: [BEAUTY, EAR_CLIP]
+    modifier_TRIANGULATE:
+      quad_method: [BEAUTY, FIXED, FIXED_ALTERNATE, SHORTEST_DIAGONAL, LONGEST_DIAGONAL]
+      ngon_method: [BEAUTY, CLIP]
+    consequence: >
+      `bmesh.ops.triangulate(bm, faces=..., quad_method='SHORTEST_DIAGONAL')` falla.
+      `mod.quad_method = 'SHORT_EDGE'` también falla. Copiar el valor de uno a otro es un bug.
+
+ops:
+
+  # --- limpieza y validación de topología ---
+  remove_doubles:
+    signature: "remove_doubles(bm, verts=[], use_connected=False, dist=0)"
+    returns: null
+    use_when: "Hay vértices duplicados por import, mirror sin merge o array sin merge."
+    notes:
+      - "`dist` por defecto es 0: sin pasarlo explícitamente no fusiona casi nada."
+      - "`use_connected=True` limita la búsqueda a geometría conectada; más rápido y más seguro."
+  find_doubles:
+    signature: "find_doubles(bm, verts=[], keep_verts=[], use_connected=False, dist=0)"
+    returns: "{'targetmap': dict}"
+    use_when: "Quieres AUDITAR duplicados sin modificar nada. Es el `remove_doubles` no destructivo."
+  weld_verts:
+    signature: "weld_verts(bm, targetmap={})"
+    returns: null
+    use_when: "Aplicar el `targetmap` que devolvió `find_doubles`."
+  dissolve_degenerate:
+    signature: "dissolve_degenerate(bm, dist=0, edges=[])"
+    returns: null
+    use_when: "Hay caras de área ~0 o aristas de longitud ~0 (típico tras boolean o decimate)."
+  delete:
+    signature: "delete(bm, geom=[], context='VERTS')"
+    returns: null
+    enums:
+      context: [VERTS, EDGES, FACES_ONLY, EDGES_FACES, FACES, FACES_KEEP_BOUNDARY, TAGGED_ONLY]
+    notes:
+      - "`context` decide qué se arrastra al borrar. `'VERTS'` borra también todo lo que use esos verts."
+  recalc_face_normals:
+    signature: "recalc_face_normals(bm, faces=[])"
+    returns: null
+    use_when: "Normales invertidas. Es el equivalente por datos de `bpy.ops.mesh.normals_make_consistent()`."
+    notes:
+      - "Calcula una normal 'exterior'; en mallas no cerradas el resultado puede no ser el que esperas."
+
+  # --- construcción y modificación ---
+  bevel:
+    signature: >
+      bevel(bm, geom=[], offset=0, offset_type='OFFSET', profile_type='SUPERELLIPSE',
+      segments=0, profile=0, affect='VERTICES', clamp_overlap=False, material=0,
+      loop_slide=False, mark_seam=False, mark_sharp=False, harden_normals=False,
+      face_strength_mode='NONE', miter_outer='SHARP', miter_inner='SHARP', spread=0,
+      custom_profile=None, vmesh_method='ADJ')
+    returns: "{'faces': [...], 'edges': [...], 'verts': [...]}"
+    notes:
+      - "`miter_outer`/`miter_inner` usan 'SHARP'/'ARC'/'PATCH' SIN el prefijo `MITER_` que sí lleva el modificador."
+      - "`segments=0` es el default de la firma y no produce bisel útil: pásalo siempre."
+  subdivide_edges:
+    signature: >
+      subdivide_edges(bm, edges=[], smooth=0, smooth_falloff='SMOOTH', fractal=0,
+      along_normal=0, cuts=0, seed=0, custom_patterns={}, edge_percents={},
+      quad_corner_type='STRAIGHT_CUT', use_grid_fill=False, use_single_edge=False,
+      use_only_quads=False, use_sphere=False, use_smooth_even=False)
+    returns: "{'geom_inner': [...], 'geom_split': [...], 'geom': [...]}"
+    notes:
+      - "`seed` existe: fíjalo si usas `fractal` (INV-08)."
+  unsubdivide:
+    signature: "unsubdivide(bm, verts=[], iterations=0)"
+    returns: null
+    use_when: "La malla vino de una subdivisión limpia y quieres el nivel anterior."
+  extrude_face_region:
+    signature: >
+      extrude_face_region(bm, geom=[], edges_exclude=set(), use_keep_orig=False,
+      use_normal_flip=False, use_normal_from_adjacent=False,
+      use_dissolve_ortho_edges=False, use_select_history=False, skip_input_flip=False)
+    returns: "{'geom': [...]}"
+    notes:
+      - "No transforma nada: extruye en el sitio. Hay que mover la geometría devuelta con `bmesh.ops.translate`."
+  translate:
+    signature: "translate(bm, vec=(0,0,0), space=Matrix(), verts=[], use_shapekey=False)"
+    returns: null
+    verified: partial
+    notes:
+      - "Firma comprobada en la página del módulo; confirma `space` por introspección si dependes de ella."
+  transform:
+    signature: "transform(bm, matrix=Matrix(), space=Matrix(), verts=[], use_shapekey=False)"
+    returns: null
+    verified: partial
+  inset_region:
+    signature: >
+      inset_region(bm, faces=[], faces_exclude=[], use_boundary=False, use_even_offset=False,
+      use_interpolate=False, use_relative_offset=False, use_edge_rail=False,
+      thickness=0, depth=0, use_outset=False)
+    returns: "{'faces': [...]}"
+  solidify:
+    signature: "solidify(bm, geom=[], thickness=0)"
+    returns: "{'geom': [...]}"
+    notes:
+      - "Versión mínima; el modificador SOLIDIFY tiene mucho más control (rim, crease, clamp)."
+  split_edges:
+    signature: "split_edges(bm, edges=[], verts=[], use_verts=False)"
+    returns: "{'edges': [...]}"
+    use_when: "Necesitas separar físicamente caras a lo largo de aristas (equivalente a EDGE_SPLIT)."
+  triangulate:
+    signature: "triangulate(bm, faces=[], quad_method='BEAUTY', ngon_method='BEAUTY')"
+    returns: "{'edges': [...], 'faces': [...], 'face_map': {...}, 'face_map_double': {...}}"
+    verified: partial
+    notes: ["Las claves exactas de salida se listan en la página; usa `.get()` en lugar de indexar a ciegas."]
+  join_triangles:
+    signature: >
+      join_triangles(bm, faces=[], cmp_seam=False, cmp_sharp=False, cmp_uvs=False,
+      cmp_vcols=False, cmp_materials=False, angle_face_threshold=0,
+      angle_shape_threshold=0, topology_influence=0, deselect_joined=False,
+      merge_limit=0, neighbor_debug=0)
+    returns: "{'faces': [...]}"
+    use_when: "Reconvertir tris a quads (tris-to-quads) de forma controlada."
+  dissolve_limit:
+    signature: >
+      dissolve_limit(bm, angle_limit=0, use_dissolve_boundaries=False, verts=[],
+      edges=[], delimit=set())
+    returns: "{'region': [...]}"
+    use_when: "Eliminar aristas co-lineales y caras coplanares sin cambiar la silueta."
+  holes_fill:
+    signature: "holes_fill(bm, edges=[], sides=0)"
+    returns: "{'faces': [...]}"
+    notes: ["`sides=0` significa sin límite de lados; huecos grandes producen n-gons enormes."]
+  symmetrize:
+    signature: "symmetrize(bm, input=[], direction='-X', dist=0, use_shapekey=False)"
+    returns: "{'geom': [...]}"
+    notes:
+      - "`direction` usa identificadores con signo, del estilo `'-X'`. No es el `use_axis` del modificador MIRROR."
+      - "Copia en una sola dirección y parte las caras que cruzan el plano."
+  convex_hull:
+    signature: "convex_hull(bm, input=[], use_existing_faces=False)"
+    returns: "{'geom': [...], 'geom_interior': [...], 'geom_unused': [...], 'geom_holes': [...]}"
+    use_when: "Necesitas un collider o un proxy manifold garantizado a partir de una nube de verts."
+  mirror:
+    signature: "mirror(bm, geom=[], matrix=Matrix(), merge_dist=0, axis='X', mirror_u=False, mirror_v=False, ...)"
+    returns: "{'geom': [...]}"
+    verified: partial
+    notes: ["Confirma la firma completa por introspección antes de usar los flags de UV."]
+
+  # --- primitivas (alternativa determinista a bpy.ops.mesh.primitive_*) ---
+  create_cube:      {signature: "create_cube(bm, size=0, matrix=Matrix(), calc_uvs=False)", returns: "{'verts': [...]}", verified: partial}
+  create_grid:      {signature: "create_grid(bm, x_segments=0, y_segments=0, size=0, matrix=Matrix(), calc_uvs=False)", returns: "{'verts': [...]}", verified: partial}
+  create_circle:    {signature: "create_circle(bm, cap_ends=False, cap_tris=False, segments=0, radius=0, matrix=Matrix(), calc_uvs=False)", returns: "{'verts': [...]}", verified: partial}
+  create_uvsphere:  {signature: "create_uvsphere(bm, u_segments=0, v_segments=0, radius=0, matrix=Matrix(), calc_uvs=False)", returns: "{'verts': [...]}", verified: partial}
+  create_icosphere: {signature: "create_icosphere(bm, subdivisions=0, radius=0, matrix=Matrix(), calc_uvs=False)", returns: "{'verts': [...]}", verified: partial}
+  create_cone:      {signature: "create_cone(bm, cap_ends=False, cap_tris=False, segments=0, radius1=0, radius2=0, depth=0, matrix=Matrix(), calc_uvs=False)", returns: "{'verts': [...]}", verified: partial}
+
+# Propiedades de introspección de topología, para la fase VERIFY.
+# Fuente: https://docs.blender.org/api/current/bmesh.types.html
+introspection:
+  BMesh:
+    methods: [from_mesh, to_mesh, from_object, free, copy, clear, calc_volume,
+              calc_loop_triangles, normal_update, transform, select_flush,
+              select_flush_mode]
+    props: [verts, edges, faces, loops, select_mode, select_history, is_valid, is_wrapped]
+    signatures:
+      from_mesh: "from_mesh(mesh, *, face_normals=True, vertex_normals=True, use_shape_key=False, shape_key_index=0)"
+      to_mesh: "to_mesh(mesh)"
+      from_object: "from_object(object, depsgraph, *, cage=False, face_normals=True, vertex_normals=True)"
+      calc_volume: "calc_volume(*, signed=False)"
+      transform: "transform(matrix, *, filter=None)   # filter ⊆ {'SELECT','HIDE','SEAM','SMOOTH','TAG'}"
+    select_mode_values: [VERT, EDGE, FACE]
+  BMVert:
+    props: [co, normal, index, hide, select, is_manifold, is_boundary, is_wire, is_valid,
+            link_edges, link_faces, link_loops]
+  BMEdge:
+    props: [verts, index, hide, select, seam, smooth, is_manifold, is_boundary,
+            is_contiguous, is_convex, is_wire, is_valid, link_faces, link_loops]
+    methods: [calc_face_angle, calc_face_angle_signed, calc_length, calc_tangent,
+              other_vert, normal_update, select_set, hide_set, copy_from]
+    signatures:
+      calc_face_angle: "calc_face_angle(fallback=None)   # radianes; fallback evita ValueError si no hay 2 caras"
+  BMFace:
+    props: [verts, edges, loops, normal, index, material_index, hide, select, smooth, is_valid]
+    methods: [calc_area, calc_perimeter, calc_center_median, calc_center_bounds,
+              calc_center_median_weighted, calc_tangent_edge, calc_tangent_edge_diagonal,
+              normal_update, normal_flip]
+  sequences:
+    methods: [ensure_lookup_table, index_update, new, remove, sort]
+    note: >
+      `ensure_lookup_table()` hay que volver a llamarlo tras añadir o quitar elementos
+      si vas a indexar por entero (`bm.verts[i]`).
+
+module_functions:
+  source: https://docs.blender.org/api/current/bmesh.html
+  new: "bmesh.new()"
+  from_edit_mesh: "bmesh.from_edit_mesh(mesh)   # devuelve el BMesh VIVO de Edit Mode; no llamar free()"
+  update_edit_mesh: "bmesh.update_edit_mesh(mesh, *, loop_triangles=True, destructive=True)"
+
+lifecycle:
+  object_mode:
+    - "bm = bmesh.new()"
+    - "bm.from_mesh(obj.data)"
+    - "... mutar ..."
+    - "bm.to_mesh(obj.data)"
+    - "bm.free()"
+    - "obj.data.update()"
+  edit_mode:
+    - "bm = bmesh.from_edit_mesh(obj.data)"
+    - "... mutar ..."
+    - "bmesh.update_edit_mesh(obj.data, destructive=True)   # destructive=True si añadiste/quitaste geometría"
+    - "# NO llamar bm.free(): el BMesh pertenece a Blender (is_wrapped == True)"
+  evaluated:
+    - "dg = bpy.context.evaluated_depsgraph_get()"
+    - "bm = bmesh.new(); bm.from_object(obj, dg)   # lee el resultado CON modificadores"
+    - "... solo lectura ..."
+    - "bm.free()"

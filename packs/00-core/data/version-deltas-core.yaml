@@ -1,0 +1,126 @@
+# Diferencias entre versiones que afectan al pack CORE. Solo entradas con nota oficial citada.
+meta:
+  pack: CORE
+  verified_on: "2026-09-12"
+  compat_floor: "4.5 LTS"
+  primary_target: "5.2 LTS"
+  authority: normative
+  note: >-
+    bpy.app.version_file es el valor documentado para gestionar cambios de compatibilidad entre
+    versiones; bpy.app.version identifica el binario en ejecución.
+  sources:
+    - https://developer.blender.org/docs/release_notes/5.0/python_api/
+    - https://developer.blender.org/docs/release_notes/compatibility/
+    - https://docs.blender.org/api/current/bpy.app.html
+
+deltas:
+  - id: VD-CORE-001
+    topic: "bpy.props frente a Custom Properties"
+    changed_in: "5.0"
+    before: "scene['cycles'] y otras propiedades de add-on eran accesibles por sintaxis de diccionario."
+    after: "El almacenamiento de bpy.props se separó de las Custom Properties: no hay acceso por diccionario."
+    action: "Leer por ruta RNA; resetear con id.property_unset('cycles')."
+    rules: [BKB-CORE-L4-014]
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - id: VD-CORE-002
+    topic: "Acceso al almacenamiento de sistema para versionado"
+    changed_in: "5.0"
+    before: "No existía; el versionado se hacía leyendo el diccionario del ID."
+    after: "bl_system_properties_get() expone el almacenamiento de sistema."
+    action: "Ramificar con `if bpy.app.version >= (5, 0, 0)` y comprobar existencia por introspección."
+    rules: [BKB-CORE-L3-012, BKB-CORE-L4-014]
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - id: VD-CORE-003
+    topic: "Duplicación de IDProperties al cargar ficheros antiguos"
+    changed_in: "5.0"
+    before: "Los IDProperties de custom data eran el único almacenamiento."
+    after: >-
+      Al cargar ficheros de 4.5 o anteriores, los IDProperties se duplican en el almacenamiento de
+      sistema, con riesgo de usos de ID que nunca se limpian y coste de rendimiento; se anuncia una
+      herramienta de limpieza para 5.1.
+    action: "Diagnosticar, no borrar: eliminar las rutas antiguas rompe la compatibilidad hacia delante."
+    rules: [BKB-CORE-L4-014]
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - id: VD-CORE-004
+    topic: "Longitud máxima del nombre de ID"
+    changed_in: "5.0"
+    before: "63 bytes."
+    after: "255 bytes; los ficheros 5.x no abren en versiones anteriores a 4.5 y enlazar 5.x desde 4.5 falla con nombres largos."
+    action: "Nombres cortos en pipelines mixtos; nunca reconstruir el nombre solicitado."
+    rules: [BKB-CORE-L1-002, BKB-CORE-L4-015]
+    source: https://developer.blender.org/docs/release_notes/compatibility/
+
+  - id: VD-CORE-005
+    topic: "Callbacks get/set de transformación en bpy.props"
+    changed_in: "5.0"
+    before: "Solo callbacks get/set por elemento."
+    after: "Nuevos get_transform/set_transform, más rápidos; definir set sin get es un error; solo lectura con la opción READ_ONLY."
+    action: "Si defines propiedades propias, comprobar versión antes de usar la variante transform."
+    rules: [BKB-CORE-L3-012]
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - id: VD-CORE-006
+    topic: "Compositor de escena"
+    changed_in: "5.0"
+    before: "scene.node_tree y scene.use_nodes."
+    after: "scene.node_tree se sustituye por scene.compositing_node_group; scene.use_nodes queda obsoleto."
+    action: "Introspección antes de acceder; el detalle pertenece a los packs SHD/GEO."
+    rules: [BKB-CORE-L3-012]
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - id: VD-CORE-007
+    topic: "Identificador del motor EEVEE"
+    changed_in: "5.0"
+    before: "'BLENDER_EEVEE_NEXT'."
+    after: "'BLENDER_EEVEE'."
+    action: "No fijar el engine por cadena literal sin comprobar los enum_items de la versión."
+    rules: [BKB-CORE-L3-012]
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - id: VD-CORE-008
+    topic: "Renombrado de tipos del secuenciador"
+    changed_in: "4.4"
+    before: "bpy.types.Sequence."
+    after: "bpy.types.Strip."
+    action: "Ramificar por versión; afecta a cualquier introspección genérica de tipos."
+    rules: [BKB-CORE-L3-012]
+    source: https://developer.blender.org/docs/release_notes/compatibility/
+
+  - id: VD-CORE-009
+    topic: "Subclases de tipos de Blender"
+    changed_in: "4.4"
+    before: "__init__ de la subclase podía no llamar al de la clase padre."
+    after: "El __init__ de la subclase debe llamar al de la clase padre."
+    action: "Revisar clases propias registradas antes de ejecutar en 4.4+."
+    rules: [BKB-CORE-L3-012]
+    source: https://developer.blender.org/docs/release_notes/compatibility/
+
+  - id: VD-CORE-010
+    topic: "Formatos de intercambio retirados"
+    changed_in: "5.0"
+    before: "I/O de Collada y Scene.alembic_export disponibles."
+    after: "Collada eliminado y la API obsoleta de exportación Alembic retirada."
+    action: "Usar USD, glTF, FBX o Alembic con sus operadores actuales; detalle fuera de CORE."
+    rules: [BKB-CORE-L4-015]
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - id: VD-CORE-011
+    topic: "GPU: módulo bgl"
+    changed_in: "5.0"
+    before: "bgl disponible."
+    after: "bgl eliminado; usar el módulo gpu."
+    action: "No aplica a tareas CORE típicas; relevante si se dibuja en el viewport."
+    rules: []
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/
+
+  - id: VD-CORE-012
+    topic: "Módulos internos declarados privados"
+    changed_in: "5.0"
+    before: "rna_info, bl_rna_utils y similares se importaban desde scripts de usuario."
+    after: "Se declaran privados; no forman parte de la API pública."
+    action: "Para introspección usa bl_rna y las utilidades de bpy_struct, no los módulos internos."
+    rules: [BKB-CORE-L3-012]
+    source: https://developer.blender.org/docs/release_notes/5.0/python_api/

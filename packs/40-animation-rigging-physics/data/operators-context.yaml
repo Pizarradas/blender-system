@@ -1,0 +1,140 @@
+# Operadores del dominio ANM: contexto que exigen y alternativa por API de datos.
+# pack: ANM
+# verified_on: "2026-09-12"
+# verified_against: ["4.5.13", "5.2.1"]
+# Fuentes:
+#   - https://docs.blender.org/api/current/bpy.ops.rigidbody.html
+#   - https://docs.blender.org/api/current/bpy.ops.ptcache.html
+#   - https://docs.blender.org/api/current/bpy.ops.nla.html
+#   - https://docs.blender.org/api/current/bpy.ops.object.html
+#   - https://docs.blender.org/api/current/bpy.ops.paint.html
+#   - https://docs.blender.org/manual/en/latest/physics/baking.html
+
+meta:
+  pack: ANM
+  id: DATA-ANM-OPERATORS-CONTEXT
+  authority: normative
+  regla: >-
+    INV-02: si existe camino por API de datos, se usa ese. Si el operador es inevitable, se envuelve en
+    `bpy.context.temp_override(...)` explícito y se restaura el estado (INV-12).
+  nota_de_alcance: >-
+    Las firmas de los operadores están verificadas en la referencia de 5.2. Los overrides de contexto que
+    se listan son la combinación mínima habitual, no un contrato documentado por Blender; trátalos como
+    conveniencia y verifica siempre el resultado, no el `return {'FINISHED'}`.
+
+operadores:
+  - nombre: "bpy.ops.rigidbody.world_add()"
+    firma: "world_add()"
+    modo: "cualquiera"
+    override_minimo: "scene=scene"
+    alternativa_datos: "Ninguna: `Scene.rigidbody_world` es read-only y solo el operador lo crea."
+    authority: normative
+
+  - nombre: "bpy.ops.rigidbody.object_add()"
+    firma: "object_add(*, type='ACTIVE')"
+    modo: "OBJECT"
+    override_minimo: "object=obj, active_object=obj, selected_objects=[obj]"
+    alternativa_datos: "Ninguna: `Object.rigid_body` es read-only. Tras crearlo, todas sus props se editan por API."
+    authority: normative
+
+  - nombre: "bpy.ops.rigidbody.bake_to_keyframes()"
+    firma: "bake_to_keyframes(*, frame_start=1, frame_end=250, step=1)"
+    modo: "OBJECT"
+    override_minimo: "object=obj, active_object=obj, selected_objects=[obj]"
+    alternativa_datos: "`anim_utils.bake_action` con `do_visual_keying=True`, si la sim ya está cacheada."
+    notas: "`step > 1` produce un resultado distinto: para determinismo, `step=1`."
+    authority: normative
+
+  - nombre: "bpy.ops.rigidbody.object_remove()"
+    firma: "object_remove()"
+    modo: "OBJECT"
+    override_minimo: "object=obj, active_object=obj"
+    alternativa_datos: "Ninguna."
+    authority: normative
+
+  - nombre: "bpy.ops.rigidbody.mass_calculate()"
+    firma: "mass_calculate(*, material='Custom', density=1.0)"
+    modo: "OBJECT"
+    override_minimo: "selected_objects=[...], active_object=obj"
+    alternativa_datos: "Fijar `obj.rigid_body.mass` directamente."
+    authority: guidance
+
+  - nombre: "bpy.ops.ptcache.bake()"
+    firma: "bake(*, bake=False)"
+    modo: "OBJECT"
+    override_minimo: "point_cache=<PointCache>"
+    alternativa_datos: "Bucle `scene.frame_set(f)` secuencial: llena la cache sin operador y es lo preferible en headless."
+    authority: experimental
+    nota_authority: "El override exacto que exigen los `bpy.ops.ptcache.*` no está documentado; no se ha podido verificar."
+
+  - nombre: "bpy.ops.ptcache.free_bake()"
+    firma: "free_bake()"
+    modo: "OBJECT"
+    override_minimo: "point_cache=<PointCache>"
+    alternativa_datos: "Ninguna directa; `PointCache.is_baked` es de lectura."
+    authority: experimental
+
+  - nombre: "bpy.ops.ptcache.bake_all()"
+    firma: "bake_all(*, bake=True)"
+    modo: "OBJECT"
+    override_minimo: "scene=scene"
+    alternativa_datos: "Bucle secuencial de frames."
+    authority: experimental
+
+  - nombre: "bpy.ops.nla.bake()"
+    firma: "bake(*, frame_start=1, frame_end=250, step=1, only_selected=True, visual_keying=False, clear_constraints=False, clear_parents=False, use_current_action=False, clean_curves=False, bake_types={'POSE'}, channel_types={'BBONE','LOCATION','PROPS','ROTATION','SCALE'})"
+    modo: "OBJECT o POSE"
+    override_minimo: "object=obj, active_object=obj, selected_objects=[obj], selected_pose_bones=[...]"
+    alternativa_datos: "`bpy_extras.anim_utils.bake_action(obj, action=None, frames=..., bake_options=BakeOptions(...))` — preferible en headless."
+    authority: normative
+
+  - nombre: "bpy.ops.nla.action_pushdown()"
+    firma: "action_pushdown(*, track_index=-1)"
+    modo: "requiere área de NLA"
+    override_minimo: "area=<NLA_EDITOR area>, object=obj"
+    alternativa_datos: "`ad.nla_tracks.new()` + `track.strips.new(name, start, action)`; después limpiar `ad.action`."
+    authority: normative
+
+  - nombre: "bpy.ops.nla.tweakmode_enter() / tweakmode_exit()"
+    firma: "tweakmode_enter(*, isolate_action=False, use_upper_stack_evaluation=False) / tweakmode_exit(*, isolate_action=False)"
+    modo: "requiere área de NLA"
+    override_minimo: "area=<NLA_EDITOR area>, object=obj"
+    alternativa_datos: "Editar la Action directamente por su channelbag; el tweak mode es solo de edición interactiva."
+    notas: "Nunca dejes la sesión en tweak mode: `ad.use_tweak_mode` debe volver a `False` (INV-12)."
+    authority: normative
+
+  - nombre: "bpy.ops.object.parent_set()"
+    firma: "parent_set(*, type='OBJECT', xmirror=False, keep_transform=False)"
+    modo: "OBJECT"
+    override_minimo: "object=mesh, active_object=arm, selected_objects=[mesh, arm]"
+    alternativa_datos: "`obj.parent = arm` + `ARMATURE` modifier, pero eso NO crea vertex groups ni pesos."
+    notas: "`type='ARMATURE_AUTO'` crea grupos y pesos automáticos; el activo debe ser el armature."
+    authority: normative
+
+  - nombre: "bpy.ops.paint.weight_from_bones()"
+    firma: "weight_from_bones(*, type='AUTOMATIC')"
+    modo: "WEIGHT_PAINT"
+    override_minimo: "object=mesh, active_object=mesh, mode='WEIGHT_PAINT'"
+    alternativa_datos: "`VertexGroup.add(indices, weight, 'REPLACE')` cuando los pesos se calculan aparte."
+    notas: "`type` acepta `'AUTOMATIC'` y `'ENVELOPES'`."
+    authority: normative
+
+  - nombre: "bpy.ops.object.vertex_group_normalize_all()"
+    firma: "vertex_group_normalize_all(*, group_select_mode='', lock_active=True)"
+    modo: "OBJECT o WEIGHT_PAINT"
+    override_minimo: "object=mesh, active_object=mesh, selected_objects=[mesh]"
+    alternativa_datos: "Normalizar a mano por vértice con `VertexGroup.add(..., 'REPLACE')`."
+    authority: normative
+
+  - nombre: "bpy.ops.object.mode_set()"
+    firma: "mode_set(*, mode='OBJECT', toggle=False)"
+    modo: "cualquiera"
+    override_minimo: "object=obj, active_object=obj"
+    alternativa_datos: "Ninguna: `edit_bones` solo existe en Edit Mode."
+    notas: "Envuelve en `try/finally` para garantizar la vuelta a OBJECT (INV-12)."
+    authority: normative
+
+reglas_transversales:
+  - "Nunca confíes en `{'FINISHED'}` como verificación: comprueba el dato resultante."
+  - "Un operador que cambia de modo debe dejar la escena en el modo inicial."
+  - "Los operadores que dependen de la selección son la primera fuente de fallos en headless."

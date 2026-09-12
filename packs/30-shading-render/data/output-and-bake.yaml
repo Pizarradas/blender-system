@@ -1,0 +1,170 @@
+# Formatos de salida, gestión de color, passes y baking. Consultable por código.
+meta:
+  pack: SHD
+  verified_on: "2026-09-12"
+  sources:
+    - https://docs.blender.org/api/current/bpy.types.ImageFormatSettings.html
+    - https://docs.blender.org/api/current/bpy.types.RenderSettings.html
+    - https://docs.blender.org/api/current/bpy.types.ViewLayer.html
+    - https://docs.blender.org/api/current/bpy.types.BakeSettings.html
+    - https://docs.blender.org/api/current/bpy.ops.object.html
+    - https://docs.blender.org/api/current/bpy.types.Image.html
+    - https://docs.blender.org/manual/en/latest/render/cycles/baking.html
+    - https://docs.blender.org/manual/en/latest/render/color_management.html
+    - https://developer.blender.org/docs/release_notes/5.0/color_management/
+
+image_format:
+  root: scene.render.image_settings        # bpy.types.ImageFormatSettings
+  media_type:
+    since: "5.0"
+    items: ["IMAGE", "MULTI_LAYER_IMAGE", "VIDEO"]
+    order: "FIJAR ANTES de file_format: media_type filtra los items válidos de file_format."
+  file_format_items:
+    - BMP
+    - IRIS
+    - PNG
+    - JPEG
+    - JPEG2000
+    - TARGA
+    - TARGA_RAW
+    - CINEON
+    - DPX
+    - OPEN_EXR_MULTILAYER
+    - OPEN_EXR
+    - HDR
+    - TIFF
+    - WEBP
+    - AVIF
+    - FFMPEG
+  color_mode: {items: ["BW", "RGB", "RGBA"], note: "RGBA requiere formato con alpha (PNG, OPEN_EXR, WEBP, TIFF...); JPEG no lo admite."}
+  color_depth: {items: ["8", "10", "12", "16", "32"], note: "Los válidos dependen del file_format: PNG 8/16, OPEN_EXR 16/32, JPEG solo 8."}
+  compression: {applies_to: PNG, range: "0-100", default: 15}
+  quality: {applies_to: [JPEG, WEBP], range: "0-100"}
+  exr_codec: {items: ["NONE", "PXR24", "ZIP", "PIZ", "RLE", "ZIPS", "B44", "B44A", "DWAA", "DWAB", "HTJ2K"], default: ZIP}
+  linear_colorspace_hint: "OPEN_EXR / OPEN_EXR_MULTILAYER / HDR guardan datos lineales de escena; PNG/JPEG aplican el view transform."
+
+output_paths:
+  filepath: {root: scene.render.filepath, default: "//",
+    note: "'//' es relativa al .blend. Los '#' definen el padding de frame: /out/img_#### -> img_0001.png. Sin '#', Blender añade la numeración al final en animación."}
+  use_file_extension: {default: true}
+  use_overwrite: {default: true, note: "En animación, False salta frames ya existentes: útil para reanudar granjas."}
+  use_placeholder: {note: "Crea el archivo vacío antes de renderizar: permite repartir frames entre procesos."}
+  still_vs_animation:
+    still: "bpy.ops.render.render(write_still=True) — sin write_still el resultado queda solo en bpy.data.images['Render Result'] y no se escribe nada a disco."
+    animation: "bpy.ops.render.render(animation=True) — ignora write_still y usa filepath + frame_start/frame_end de la escena."
+  frame_range: [scene.frame_start, scene.frame_end, scene.frame_step, scene.frame_current]
+
+resolution:
+  resolution_x: {default: 1920}
+  resolution_y: {default: 1080}
+  resolution_percentage: {default: 100, note: "Escala efectiva; olvidarlo al 50% es la causa más común de 'mi render sale a la mitad'."}
+  pixel_aspect_x: {default: 1.0}
+  pixel_aspect_y: {default: 1.0}
+  film_transparent: {root: scene.render.film_transparent, note: "Fondo alfa; requiere color_mode='RGBA' para conservarlo en el archivo."}
+
+color_management:
+  view_settings: scene.view_settings       # bpy.types.ColorManagedViewSettings
+  view_transform:
+    dynamic: true
+    note: "Enum poblado por la configuración OCIO: la API solo documenta 'NONE'. Introspecciona scene.view_settings.bl_rna.properties['view_transform'].enum_items."
+    typically_available: ["Standard", "Khronos PBR Neutral", "AgX", "Filmic", "Filmic Log", "False Color", "Raw"]
+    added_in_5_0: ["ACES 1.3", "ACES 2.0", "AgX HDR"]
+  look: {dynamic: true, note: "Depende del view_transform activo (p. ej. 'AgX - Punchy')."}
+  exposure: {unit: "stops (2^exposure)"}
+  gamma: {default: 1.0}
+  white_balance: [use_white_balance, white_balance_temperature, white_balance_tint, white_balance_whitepoint]
+  working_space:
+    since: "5.0"
+    property: bpy.data.colorspace.working_space_interop_id
+    items: ["lin_rec709_scene", "lin_rec2020_scene", "lin_ap1_scene"]
+  display_settings: {property: scene.display_settings.display_device, typical: ["sRGB", "Display P3", "Rec.2100-PQ", "Rec.2100-HLG", "None"]}
+  sequencer_colorspace: scene.sequencer_colorspace_settings
+  image_colorspace:
+    property: image.colorspace_settings.name
+    dynamic: true
+    color_data: "sRGB"
+    non_color_data: "Non-Color"
+    applies_non_color_to: [normal maps, roughness, metallic, displacement, height, AO, masks, ID maps]
+
+image_datablock:
+  source: {items: ["FILE", "SEQUENCE", "MOVIE", "GENERATED", "VIEWER", "TILED"], note: "TILED = UDIM."}
+  alpha_mode: {items: ["STRAIGHT", "PREMUL", "CHANNEL_PACKED", "NONE"],
+    note: "CHANNEL_PACKED cuando el alpha lleva otro dato (p. ej. roughness) — evita que se premultiplique."}
+  integrity_checks: [has_data, is_dirty, size, depth, packed_files, filepath, filepath_raw]
+  methods: [reload, update, pack, unpack, save, save_render, scale, filepath_from_user]
+  udim: {tiles: "image.tiles (UDIMTile: number, label, size...)",
+    note: "Requiere source='TILED' y un filepath con el token de tile (p. ej. tex.<UDIM>.png). Confirma image.tiles poblado antes de renderizar."}
+
+view_layer_passes:
+  root: view_layer                          # bpy.types.ViewLayer
+  common:
+    use_pass_combined: {default: true}
+    use_pass_z: {}
+    use_pass_mist: {}
+    use_pass_normal: {}
+    use_pass_position: {}
+    use_pass_vector: {}
+    use_pass_uv: {}
+    use_pass_object_index: {}
+    use_pass_material_index: {}
+    use_pass_emit: {}
+    use_pass_environment: {}
+    use_pass_shadow: {}
+    use_pass_ambient_occlusion: {}
+  light_components:
+    - use_pass_diffuse_direct
+    - use_pass_diffuse_indirect
+    - use_pass_diffuse_color
+    - use_pass_glossy_direct
+    - use_pass_glossy_indirect
+    - use_pass_glossy_color
+    - use_pass_transmission_direct
+    - use_pass_transmission_indirect
+    - use_pass_transmission_color
+    - use_pass_subsurface_direct
+    - use_pass_subsurface_indirect
+    - use_pass_subsurface_color
+  cryptomatte: [use_pass_cryptomatte_object, use_pass_cryptomatte_material,
+                use_pass_cryptomatte_asset, use_pass_cryptomatte_levels, use_pass_cryptomatte_accurate]
+  extras: {aovs: "view_layer.aovs (name + type COLOR|VALUE)", lightgroups: "view_layer.lightgroups",
+    material_override: "view_layer.material_override", world_override: "view_layer.world_override",
+    samples: "view_layer.samples (0 = usar los de escena)"}
+  note: "Muchos passes de componentes de luz son de Cycles; EEVEE expone un subconjunto y BLENDED materials quedan fuera de los passes."
+
+bake:
+  operator: bpy.ops.object.bake
+  operator_signature:
+    type: ["COMBINED", "AO", "SHADOW", "POSITION", "NORMAL", "UV", "ROUGHNESS", "EMIT",
+           "ENVIRONMENT", "DIFFUSE", "GLOSSY", "TRANSMISSION"]
+    pass_filter: "set() con NONE, EMIT, DIRECT, INDIRECT, COLOR, DIFFUSE, GLOSSY, TRANSMISSION"
+    width: 512
+    height: 512
+    margin: 16
+    margin_type: ["ADJACENT_FACES", "EXTEND"]
+    use_selected_to_active: false
+    max_ray_distance: 0.0
+    cage_extrusion: 0.0
+    cage_object: ""
+    normal_space: ["TANGENT", "OBJECT"]
+    normal_r: ["POS_X", "NEG_X", "POS_Y", "NEG_Y", "POS_Z", "NEG_Z"]
+    normal_g: same_as_normal_r
+    normal_b: same_as_normal_r
+    target: ["IMAGE_TEXTURES", "VERTEX_COLORS"]
+    save_mode: ["INTERNAL", "EXTERNAL"]
+    use_clear: false
+    use_cage: false
+    use_split_materials: false
+    use_automatic_name: false
+    uv_layer: ""
+  scene_settings: scene.render.bake          # bpy.types.BakeSettings
+  default_mismatch:
+    margin_type: "BakeSettings usa 'ADJACENT_FACES' por defecto; el operador usa 'EXTEND'. Si no pasas margin_type explícito, el resultado depende de por dónde entres."
+  preconditions:
+    - "El motor activo debe ser CYCLES: el bake usa los ajustes de Cycles."
+    - "El objeto debe ser malla, estar seleccionado y ser el objeto activo."
+    - "Debe existir al menos un UV map sin solapes en el destino."
+    - "Con target='IMAGE_TEXTURES': el material del destino necesita un ShaderNodeTexImage ACTIVO (node_tree.nodes.active) con una imagen asignada y de tamaño no nulo."
+    - "Con target='VERTEX_COLORS': el destino necesita un color attribute activo."
+    - "Selected to Active requiere fuentes seleccionadas + destino activo; max_ray_distance solo aplica sin cage; el cage debe tener el mismo número y orden de caras que el destino."
+  post_conditions:
+    - "La imagen queda solo en memoria (image.is_dirty=True): hay que image.save() o pack() o se pierde."

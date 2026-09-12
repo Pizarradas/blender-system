@@ -1,0 +1,207 @@
+# Operadores de modelado con su requisito de contexto y su alternativa por API de datos.
+# INV-02 obliga a preferir la columna `data_api_alternative`. Cuando no hay alternativa,
+# el operador se ejecuta con `bpy.context.temp_override(...)` y el `mode` correcto.
+# Firmas transcritas literalmente de la referencia RNA.
+
+meta:
+  pack: MOD
+  verified_on: "2026-09-12"
+  verified_against: ["5.2"]
+  sources:
+    - https://docs.blender.org/api/current/bpy.ops.mesh.html
+    - https://docs.blender.org/api/current/bpy.ops.object.html
+    - https://docs.blender.org/api/current/bpy.ops.uv.html
+    - https://docs.blender.org/api/current/bpy.ops.sculpt.html
+  override_pattern: |
+    with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj],
+                                   selected_editable_objects=[obj]):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+operators:
+
+  # ---- sombreado y normales ----
+  - name: bpy.ops.object.shade_smooth
+    signature: "shade_smooth(*, keep_sharp_edges=True)"
+    mode: OBJECT
+    data_api_alternative: "mesh.shade_smooth()  (elimina el atributo sharp_face)"
+    note: "El operador además puede limpiar `sharp_edge` si `keep_sharp_edges=False`; el método de Mesh no."
+
+  - name: bpy.ops.object.shade_flat
+    signature: "shade_flat(*, keep_sharp_edges=True)"
+    mode: OBJECT
+    data_api_alternative: "mesh.shade_flat()"
+
+  - name: bpy.ops.object.shade_auto_smooth
+    signature: "shade_auto_smooth(*, use_auto_smooth=True, angle=0.523599)"
+    mode: OBJECT
+    effect: "AÑADE un modificador (node group 'Smooth by Angle'). No es una propiedad del mesh."
+    data_api_alternative: "mesh.set_sharp_from_angle(angle=...)  — destructivo, sin modificador"
+    since: "4.1"
+
+  - name: bpy.ops.object.shade_smooth_by_angle
+    signature: "shade_smooth_by_angle(*, angle=0.523599, keep_sharp_edges=True)"
+    mode: OBJECT
+    effect: "Escribe el atributo `sharp_edge` directamente. NO añade modificador."
+    data_api_alternative: "mesh.set_sharp_from_angle(angle=...)"
+    since: "4.1"
+
+  - name: bpy.ops.mesh.set_sharpness_by_angle
+    signature: "set_sharpness_by_angle(*, angle=0.523599, extend=False)"
+    mode: EDIT_MESH
+    data_api_alternative: "mesh.set_sharp_from_angle(angle=...) desde Object Mode"
+
+  - name: bpy.ops.mesh.normals_make_consistent
+    signature: "normals_make_consistent(*, inside=False)"
+    mode: EDIT_MESH
+    requires_selection: true
+    data_api_alternative: "bmesh.ops.recalc_face_normals(bm, faces=bm.faces)"
+
+  - name: bpy.ops.mesh.customdata_custom_splitnormals_add
+    signature: "customdata_custom_splitnormals_add()"
+    mode: [OBJECT, EDIT_MESH]
+    data_api_alternative: "mesh.normals_split_custom_set(normals)"
+
+  - name: bpy.ops.mesh.customdata_custom_splitnormals_clear
+    signature: "customdata_custom_splitnormals_clear()"
+    mode: [OBJECT, EDIT_MESH]
+    destructive: true
+    verify_with: "assert mesh.has_custom_normals is False"
+
+  # ---- limpieza ----
+  - name: bpy.ops.mesh.remove_doubles
+    signature: "remove_doubles(*, threshold=0.0001, use_centroid=True, use_unselected=False, use_sharp_edge_from_normals=False)"
+    mode: EDIT_MESH
+    requires_selection: true
+    destructive: true
+    data_api_alternative: "bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=...)"
+
+  - name: bpy.ops.mesh.dissolve_degenerate
+    signature: "dissolve_degenerate(*, threshold=0.0001)"
+    mode: EDIT_MESH
+    destructive: true
+    data_api_alternative: "bmesh.ops.dissolve_degenerate(bm, dist=..., edges=bm.edges)"
+
+  - name: bpy.ops.mesh.delete_loose
+    signature: "delete_loose(*, use_verts=True, use_edges=True, use_faces=False)"
+    mode: EDIT_MESH
+    destructive: true
+    data_api_alternative: "bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.is_wire or not v.link_edges], context='VERTS')"
+
+  - name: bpy.ops.mesh.select_non_manifold
+    signature: "select_non_manifold(*, extend=True, use_wire=True, use_boundary=True, use_multi_face=True, use_non_contiguous=True, use_verts=True)"
+    mode: EDIT_MESH
+    select_mode_requirement: "Requiere modo de selección VERT o EDGE, no FACE."
+    data_api_alternative: "[e for e in bm.edges if not e.is_manifold]  — auditoría pura, sin cambiar selección"
+
+  - name: bpy.ops.mesh.select_all
+    signature: "select_all(*, action='TOGGLE')"
+    enums: {action: [TOGGLE, SELECT, DESELECT, INVERT]}
+    mode: EDIT_MESH
+    note: "El default es TOGGLE: nunca lo dejes implícito, pasa action='SELECT' o 'DESELECT'."
+
+  # ---- stack de modificadores ----
+  - name: bpy.ops.object.modifier_apply
+    signature: "modifier_apply(*, modifier='', report=False, merge_customdata=True, single_user=False, all_keyframes=False, use_selected_objects=False)"
+    mode: OBJECT
+    destructive: true
+    requires_snapshot: true   # INV-06
+    data_api_alternative: "ninguna — aplicar requiere el operador"
+    note: >
+      Falla si el mesh es multiusuario, salvo `single_user=True`.
+      `merge_customdata=True` fusiona UVs que comparten vértice: puede alterar las UVs.
+
+  - name: bpy.ops.object.modifier_move_to_index
+    signature: "modifier_move_to_index(*, modifier='', index=0, use_selected_objects=False)"
+    mode: OBJECT
+    data_api_alternative: "obj.modifiers.move(from_index, to_index)   — PREFERIDA"
+
+  - name: bpy.ops.object.convert
+    signature: "convert(*, target='MESH', keep_original=False, merge_customdata=True, thickness=5, faces=True, offset=0.01)"
+    enums: {target: [CURVE, MESH, POINTCLOUD, CURVES, GREASEPENCIL]}
+    mode: OBJECT
+    destructive: true
+    data_api_alternative: "obj.evaluated_get(dg).to_mesh() + to_mesh_clear()  para lectura; convert solo si quieres reemplazar el objeto"
+
+  # ---- retopología ----
+  - name: bpy.ops.object.voxel_remesh
+    signature: "voxel_remesh()"
+    mode: OBJECT
+    destructive: true
+    data_loss: "Todas las capas de datos se pierden (UVs, atributos, vertex groups)."
+    reads: "mesh.remesh_voxel_size, mesh.remesh_voxel_adaptivity, mesh.use_remesh_*"
+    cost: high
+
+  - name: bpy.ops.object.quadriflow_remesh
+    signature: "quadriflow_remesh(*, use_mesh_symmetry=True, use_preserve_sharp=False, use_preserve_boundary=False, preserve_attributes=False, smooth_normals=False, mode='FACES', target_ratio=1.0, target_edge_length=0.1, target_faces=4000, mesh_area=-1.0, seed=0)"
+    mode: OBJECT
+    destructive: true
+    data_loss: "Todas las capas de datos se pierden salvo `preserve_attributes=True`."
+    cost: blocking
+    note: "`seed` existe: fíjalo (INV-08). `mode` decide si manda target_faces, target_ratio o target_edge_length."
+
+  - name: bpy.ops.object.multires_subdivide
+    signature: "multires_subdivide(*, modifier='', mode='CATMULL_CLARK')"
+    enums: {mode: [CATMULL_CLARK, SIMPLE, LINEAR]}
+    mode: OBJECT
+    data_api_alternative: "ninguna — MultiresModifier.total_levels es readonly"
+    cost: high
+
+  - name: bpy.ops.sculpt.dynamic_topology_toggle
+    signature: "dynamic_topology_toggle()"
+    mode: SCULPT
+    destructive: true
+    reads: "scene.tool_settings.sculpt.detail_type_method / detail_size / constant_detail_resolution / detail_refine_method"
+
+  - name: bpy.ops.sculpt.detail_flood_fill
+    signature: "detail_flood_fill()"
+    mode: SCULPT
+    note: "Necesario con detail_type_method == 'MANUAL' o 'CONSTANT' para aplicar el detalle a toda la malla."
+
+  - name: bpy.ops.sculpt.symmetrize
+    signature: "symmetrize(*, merge_tolerance=0.0005)"
+    mode: SCULPT
+    reads: "scene.tool_settings.sculpt.symmetrize_direction"
+
+  # ---- UVs ----
+  - name: bpy.ops.uv.unwrap
+    signature_5x: "unwrap(*, method='CONFORMAL', fill_holes=False, correct_aspect=True, use_subsurf_data=False, use_original_bounds=False, margin_method='SCALED', margin=0.001, no_flip=False, iterations=10, use_weights=False, weight_group='uv_importance', weight_factor=1.0)"
+    signature_45: "unwrap(*, method='CONFORMAL', fill_holes=False, correct_aspect=True, use_subsurf_data=False, margin_method='SCALED', margin=0.001, no_flip=False, iterations=10, use_weights=False, weight_group='uv_importance', weight_factor=1.0)"
+    enums:
+      method: [ANGLE_BASED, CONFORMAL, MINIMUM_STRETCH]
+      margin_method: [SCALED, ADD, FRACTION]
+    mode: EDIT_MESH
+    requires_selection: "Solo desenvuelve caras seleccionadas."
+    requires: "Al menos un UV map (`mesh.uv_layers`) y seams marcados donde corresponda."
+    version_note: "`use_original_bounds` no existe en 4.5. Filtra kwargs por versión."
+
+  - name: bpy.ops.uv.smart_project
+    signature: "smart_project(*, angle_limit=1.15192, margin_method='SCALED', rotate_method='AXIS_ALIGNED_Y', island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)"
+    enums: {margin_method: [SCALED, ADD, FRACTION]}
+    mode: EDIT_MESH
+    note: "`angle_limit` está en radianes y su rango es [0, 1.5708]."
+
+  - name: bpy.ops.uv.average_islands_scale
+    signature: "average_islands_scale(*, scale_uv=False, shear=False)"
+    mode: EDIT_MESH
+    use_when: "Igualar densidad de texel entre islas antes de empaquetar."
+
+  - name: bpy.ops.uv.pack_islands
+    signature: "pack_islands(*, udim_source='CLOSEST_UDIM', rotate=True, rotate_method='ANY', scale=True, merge_overlap=False, margin_method='SCALED', margin=0.001, pin=False, pin_method='LOCKED', shape_method='CONCAVE')"
+    enums:
+      udim_source: [CLOSEST_UDIM, ACTIVE_UDIM, ORIGINAL_AABB, CUSTOM_REGION]
+    mode: EDIT_MESH
+    note: "`scale=True` por defecto: destruye la escala de texel uniforme que acabas de conseguir con average_islands_scale."
+
+  - name: bpy.ops.uv.seams_from_islands
+    signature: "seams_from_islands(*, mark_seams=True, mark_sharp=False)"
+    mode: EDIT_MESH
+    use_when: "Reconstruir seams a partir de UVs importadas de un DCC externo."
+
+# Modos de contexto que devuelve bpy.context.mode para este dominio.
+context_modes:
+  OBJECT: "Object Mode"
+  EDIT_MESH: "Edit Mode sobre un objeto MESH"
+  SCULPT: "Sculpt Mode"
+  note: >
+    `bpy.context.mode` devuelve estas cadenas, pero `bpy.ops.object.mode_set(mode=...)`
+    espera 'OBJECT' / 'EDIT' / 'SCULPT'. No son el mismo vocabulario: no reutilices el valor leído.

@@ -1,0 +1,137 @@
+# Catálogo de colecciones de bpy.data usadas por el pack CORE.
+# Prosa en español; identificadores de API en inglés literal.
+meta:
+  pack: CORE
+  verified_on: "2026-09-12"
+  version_min: "4.5"
+  version_target: "5.2"
+  authority: normative
+  sources:
+    - https://docs.blender.org/api/current/bpy.types.BlendData.html
+    - https://docs.blender.org/api/current/bpy.types.ID.html
+    - https://docs.blender.org/api/current/bpy.types.BlendDataObjects.html
+    - https://docs.blender.org/api/current/bpy.types.BlendDataCollections.html
+    - https://docs.blender.org/api/current/bpy.types.BlendDataLibraries.html
+    - https://docs.blender.org/api/current/info_gotchas_internal_data_and_python_objects.html
+
+notes:
+  identity: >-
+    ID.name es único por tipo y por librería. Con librerías cargadas hay que resolver por el par
+    (name, library_filepath); (name, None) fuerza data local. Guarda la referencia o session_uid,
+    nunca la cadena solicitada.
+  removal_signature: >-
+    Casi todas las colecciones exponen remove(id, *, do_unlink=True, do_id_user=True, do_ui_user=True).
+    batch_remove(ids) existe pero la API lo describe como menos seguro y capaz de romper Blender.
+  orphans: >-
+    Un ID con users == 0 y use_fake_user == False es huérfano y se pierde al guardar y recargar.
+    BlendData.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=False) devuelve el
+    número de IDs borrados; con do_recursive=False solo hace una pasada.
+  ownership_check: >-
+    Antes de borrar algo que no creaste, consulta bpy.data.user_map(subset=[...]).
+
+collections:
+  - attr: objects
+    id_type: Object
+    new: "new(name, object_data)  # object_data=None crea un Empty"
+    remove: "remove(object, *, do_unlink=True, do_id_user=True, do_ui_user=True)"
+    notes: >-
+      new() NO enlaza el objeto a ninguna colección: hay que llamar a collection.objects.link(obj).
+      remove() no borra obj.data, que puede quedar huérfana.
+    orphan_risk: high
+    rules: [BKB-CORE-L1-003, BKB-CORE-L1-004]
+
+  - attr: meshes
+    id_type: Mesh
+    new: "new(name)"
+    remove: "remove(mesh, *, do_unlink=True, do_id_user=True, do_ui_user=True)"
+    notes: >-
+      Compartida si obj.data.users > 1: aísla con obj.data = obj.data.copy() antes de mutar.
+      Mesh.transform(matrix, *, shape_keys=False) y Mesh.update(*, calc_edges=False) para escribir.
+    orphan_risk: high
+    rules: [BKB-CORE-L3-017, BKB-CORE-L1-004]
+
+  - attr: collections
+    id_type: Collection
+    new: "new(name)"
+    remove: "remove(collection, *, do_unlink=True, do_id_user=True, do_ui_user=True)"
+    notes: >-
+      Enlazar objetos con collection.objects.link/unlink y sub-colecciones con collection.children.link.
+      La visibilidad del view layer es aparte: LayerCollection.exclude / hide_viewport / is_visible.
+    orphan_risk: medium
+    rules: [BKB-CORE-L1-003]
+
+  - attr: scenes
+    id_type: Scene
+    new: "new(name)"
+    remove: "remove(scene, *, do_unlink=True, do_id_user=True, do_ui_user=True)"
+    notes: >-
+      scene.collection es la colección raíz. En 5.0 scene.node_tree se sustituyó por
+      scene.compositing_node_group y scene.use_nodes quedó obsoleto.
+    orphan_risk: low
+    rules: [BKB-CORE-L1-001]
+
+  - attr: materials
+    id_type: Material
+    new: "new(name)"
+    remove: "remove(material, *, do_unlink=True, do_id_user=True, do_ui_user=True)"
+    notes: "Se comparte vía slots de la data del objeto; detalle en el pack SHD."
+    orphan_risk: high
+    rules: [BKB-CORE-L1-004]
+
+  - attr: node_groups
+    id_type: NodeTree
+    new: "new(name, type)"
+    remove: "remove(node_group, *, do_unlink=True, do_id_user=True, do_ui_user=True)"
+    notes: "Suele conservarse con use_fake_user; el purge no lo borrará mientras esté activo."
+    orphan_risk: high
+    rules: [BKB-CORE-L1-004]
+
+  - attr: actions
+    id_type: Action
+    new: "new(name)"
+    remove: "remove(action, *, do_unlink=True, do_id_user=True, do_ui_user=True)"
+    notes: >-
+      Desde 4.4 el sistema de slots de Action cambió; el detalle pertenece al pack ANM.
+      Las Action enlazadas solo admiten edición muy limitada bajo override.
+    orphan_risk: high
+    rules: [BKB-CORE-L4-015]
+
+  - attr: images
+    id_type: Image
+    new: "new(name, width, height, ...)"
+    remove: "remove(image, *, do_unlink=True, do_id_user=True, do_ui_user=True)"
+    notes: "Dependen de rutas externas; use_autopack de BlendData afecta al empaquetado."
+    orphan_risk: high
+    rules: [BKB-CORE-L1-004]
+
+  - attr: texts
+    id_type: Text
+    new: "new(name)"
+    remove: "remove(text, *, do_unlink=True, do_id_user=True, do_ui_user=True)"
+    notes: "Los scripts de texto no se autoejecutan: la autoejecución está desactivada por defecto."
+    orphan_risk: low
+    rules: [BKB-CORE-L4-013]
+
+  - attr: libraries
+    id_type: Library
+    new: "n/a — se crean al enlazar con bpy.data.libraries.load(filepath, link=True)"
+    remove: "remove(library, *, do_unlink=True, do_id_user=True, do_ui_user=True)"
+    notes: >-
+      load(filepath, link=False, relative=False, assets_only=False, create_liboverrides=False,
+      reuse_liboverrides=False, create_liboverrides_runtime=False) es un context manager
+      (data_from, data_to). write(filepath, datablocks, path_remap=False, fake_user=False,
+      compress=False) publica un subconjunto; path_remap: NONE|RELATIVE|RELATIVE_ALL|ABSOLUTE.
+    orphan_risk: medium
+    rules: [BKB-CORE-L4-015]
+
+blenddata_api:
+  - member: "batch_remove(ids)"
+    note: "Rápido pero, según la API, menos seguro y versátil: puede romper Blender."
+  - member: "orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=False)"
+    note: "Devuelve el número de IDs borrados; usa do_recursive=True para no dejar cadenas de huérfanos."
+  - member: "user_map(subset, key_types, value_types)"
+    note: "Mapa de quién referencia a quién; obligatorio antes de borrar data ajena."
+  - member: "temp_data(filepath=None)"
+    note: "Context manager con datos de fichero temporales; nada de ahí puede referenciarse desde la sesión."
+  - member: "is_dirty / filepath / use_autopack"
+    note: "is_dirty y filepath son de solo lectura; útiles en el censo PROBE."
