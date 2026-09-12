@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from .contracts import PROTOCOL_VERSION
+from .extensions import discover_extensions
 from .registry import list_recipes
 from .runner import BlenderRunError, run_headless
 
@@ -22,10 +23,14 @@ def dispatch(message: dict[str, Any]) -> dict[str, Any]:
                 "protocol": "bkb-jsonl",
                 "protocol_version": PROTOCOL_VERSION,
                 "transport": "stdio",
-                "methods": ["capabilities", "recipes.list", "blender.run"],
+                "methods": ["capabilities", "recipes.list", "extensions.inspect", "blender.run"],
             }
         elif method == "recipes.list":
             result = list_recipes()
+        elif method == "extensions.inspect":
+            if not isinstance(params, dict) or not isinstance(params.get("paths"), list):
+                raise ValueError("params.paths must be an array")
+            result = discover_extensions(params["paths"])
         elif method == "blender.run":
             if not isinstance(params, dict):
                 raise ValueError("params must be an object")

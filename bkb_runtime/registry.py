@@ -26,18 +26,35 @@ class Recipe:
         return value
 
 
-def _recipes() -> dict[str, Recipe]:
+_REGISTRY: dict[str, Recipe] = {}
+_BUILTINS_LOADED = False
+
+
+def register_recipe(recipe: Recipe, *, replace: bool = False) -> None:
+    """Registra una receta sin acoplarla a un proveedor ni transporte."""
+    if recipe.id in _REGISTRY and not replace:
+        raise ValueError(f"recipe already registered: {recipe.id}")
+    _REGISTRY[recipe.id] = recipe
+
+
+def _load_builtins() -> None:
+    global _BUILTINS_LOADED
+    if _BUILTINS_LOADED:
+        return
     from .recipes.core_probe import RECIPE as core_probe
 
-    return {core_probe.id: core_probe}
+    register_recipe(core_probe)
+    _BUILTINS_LOADED = True
 
 
 def list_recipes() -> list[dict[str, Any]]:
-    return [recipe.public() for recipe in sorted(_recipes().values(), key=lambda item: item.id)]
+    _load_builtins()
+    return [recipe.public() for recipe in sorted(_REGISTRY.values(), key=lambda item: item.id)]
 
 
 def get_recipe(recipe_id: str) -> Recipe:
+    _load_builtins()
     try:
-        return _recipes()[recipe_id]
+        return _REGISTRY[recipe_id]
     except KeyError as exc:
         raise KeyError(f"unknown recipe_id: {recipe_id}") from exc

@@ -71,12 +71,15 @@ CLI y JSON Lines sobre `stdio`; MCP y otros protocolos se implementan como adapt
 ```bash
 python tools/bkb.py capabilities
 python tools/bkb.py recipes
+python tools/bkb.py extensions --path "/ruta/a/extension"
 python tools/bkb.py probe --blender "/ruta/a/blender"
 python tools/bkb_server.py
 ```
 
 La especificación y los envelopes JSON están en [`docs/PROTOCOL.md`](docs/PROTOCOL.md) y
 [`schemas/`](schemas/). La primera receta ejecutable es `RCP-CORE-001`, un PROBE de solo lectura.
+El proceso para capturar conocimiento y crear extensiones está en
+[`docs/EXTENDING.md`](docs/EXTENDING.md).
 
 ## Versiones objetivo
 

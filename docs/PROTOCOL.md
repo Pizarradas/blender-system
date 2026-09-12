@@ -43,6 +43,7 @@ Cada línea de entrada y salida es un objeto JSON completo. Métodos iniciales:
 |---|---|
 | `capabilities` | Describe versión, transporte y métodos. |
 | `recipes.list` | Enumera recetas ejecutables y efectos. |
+| `extensions.inspect` | Valida manifiestos sin ejecutar código externo. |
 | `blender.run` | Ejecuta una solicitud mediante el runner headless. |
 
 Ejemplo:

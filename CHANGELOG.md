@@ -13,6 +13,8 @@ invariante o la taxonomía, `MINOR` al añadir packs o reglas, `PATCH` al correg
 - Transporte JSON Lines por `stdio` y CLI para capacidades, inventario y PROBE.
 - Schemas de solicitud e informe de ejecución.
 - Implementación ejecutable de `RCP-CORE-001` y pruebas unitarias/de integración.
+- Bandeja de conocimiento candidato con procedencia, estados de maduración y scaffolding.
+- Extensiones externas por manifiesto, descubrimiento sin ejecución y registro dinámico de recetas.
 
 ### Corregido
 

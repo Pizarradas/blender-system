@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/blender-agent-kb/schemas/knowledge-candidate.schema.json",
+  "title": "BKB knowledge candidate front-matter",
+  "type": "object",
+  "required": ["id", "title", "status", "kind", "domains", "captured_on", "sources", "claims"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^CAND-[0-9]{4}-[0-9]{3}$" },
+    "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+    "status": { "enum": ["inbox", "triaged", "testing", "accepted", "rejected", "superseded"] },
+    "kind": { "enum": ["official-doc", "tutorial", "article", "video", "experiment", "field-note"] },
+    "domains": { "type": "array", "items": { "enum": ["CORE", "MOD", "GEO", "SHD", "ANM"] }, "minItems": 1 },
+    "captured_on": { "type": "string", "format": "date" },
+    "sources": { "type": "array", "items": { "type": "string", "format": "uri" }, "minItems": 1 },
+    "claims": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "tested_against": { "type": "array", "items": { "type": "string" } },
+    "promoted_to": { "type": "array", "items": { "type": "string" } },
+    "rejection_reason": { "type": "string" }
+  },
+  "additionalProperties": false
+}
+

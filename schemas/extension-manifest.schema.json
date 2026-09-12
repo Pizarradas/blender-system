@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/blender-agent-kb/schemas/extension-manifest.schema.json",
+  "title": "BKB extension manifest",
+  "type": "object",
+  "required": ["schema_version", "id", "version", "title", "domains", "knowledge", "recipe_modules"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{2,63}$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+    "domains": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "knowledge": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "recipe_modules": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+  },
+  "additionalProperties": false
+}
+

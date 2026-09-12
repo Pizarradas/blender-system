@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from bkb_runtime.contracts import PROTOCOL_VERSION  # noqa: E402
+from bkb_runtime.extensions import discover_extensions  # noqa: E402
 from bkb_runtime.registry import list_recipes  # noqa: E402
 from bkb_runtime.runner import BlenderRunError, run_headless  # noqa: E402
 
@@ -37,6 +38,8 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("capabilities")
     sub.add_parser("recipes")
+    extensions = sub.add_parser("extensions")
+    extensions.add_argument("--path", action="append", required=True)
     probe = sub.add_parser("probe")
     probe.add_argument("--blender", required=True)
     probe.add_argument("--blend")
@@ -54,6 +57,8 @@ def main() -> int:
         }
     elif args.command == "recipes":
         value = list_recipes()
+    elif args.command == "extensions":
+        value = discover_extensions(args.path)
     else:
         try:
             value = run_headless(args.blender, request_for(args), timeout=args.timeout)["report"]

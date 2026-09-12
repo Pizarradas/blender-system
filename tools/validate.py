@@ -271,6 +271,47 @@ def check_links() -> None:
                 warn(md, f"enlace relativo roto: {target}")
 
 
+def check_knowledge_candidates() -> None:
+    schema = load_schema("knowledge-candidate.schema.json")
+    inbox = ROOT / "knowledge" / "inbox"
+    if not inbox.is_dir():
+        return
+    seen: set[str] = set()
+    required = {"id", "title", "status", "kind", "domains", "captured_on", "sources", "claims"}
+    for path in sorted(inbox.glob("*.md")):
+        raw, _ = split_front_matter(path.read_text(encoding="utf-8"))
+        if raw is None:
+            err(path, "candidato sin front-matter")
+            continue
+        fm = parse_yaml(raw)
+        for field in sorted(required - fm.keys()):
+            err(path, f"falta el campo de candidato '{field}'")
+        candidate_id = str(fm.get("id", ""))
+        if candidate_id in seen:
+            err(path, f"id de candidato duplicado: {candidate_id}")
+        seen.add(candidate_id)
+        schema_check(path, fm, schema)
+
+
+def check_extension_manifests() -> None:
+    schema = load_schema("extension-manifest.schema.json")
+    extensions = ROOT / "extensions"
+    if not extensions.is_dir():
+        return
+    seen: set[str] = set()
+    for path in sorted(extensions.glob("*/bkb-extension.json")):
+        try:
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as exc:
+            err(path, f"manifiesto no parseable: {exc}")
+            continue
+        extension_id = str(manifest.get("id", ""))
+        if extension_id in seen:
+            err(path, f"id de extensión duplicado: {extension_id}")
+        seen.add(extension_id)
+        schema_check(path, manifest, schema)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--strict", action="store_true", help="los avisos cuentan como errores")
@@ -279,6 +320,8 @@ def main() -> int:
     index = collect()
     check_cross_refs(index)
     check_links()
+    check_knowledge_candidates()
+    check_extension_manifests()
 
     for line in errors:
         print(line)
